@@ -17,6 +17,22 @@
 .flat-case-shell {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .flat-stage .flat-file>span {top:8.8%;left:8.2%;color:#36382e;font:600 clamp(8px,calc(var(--film-width)*.031),24px)/1 Arial,sans-serif}
 .flat-file .flat-screen {position:absolute;left:8.2%;top:17.5%;width:87.6%;height:66.62%}
+.flat-slot-patch,.flat-slot-seated,.flat-slot-surface {
+  position:absolute;pointer-events:none;background-position:center;background-size:100% 100%;background-repeat:no-repeat;
+}
+.flat-slot-patch,.flat-slot-seated {z-index:1}
+.flat-slot-seated {z-index:2}
+.flat-film-assembly {position:absolute;inset:0;pointer-events:none}
+.flat-stage[data-slot-registered] .flat-file {
+  left:0;top:0;opacity:1;transform-origin:0 0;will-change:transform;
+}
+.flat-stage[data-slot-registered] .flat-file>span {opacity:var(--exposed-label,0)}
+.flat-stage[data-slot-registered] .flat-screen {opacity:var(--exposed-media,0)}
+.flat-slot-surface {left:0;top:0;transform-origin:0 0;will-change:transform}
+.flat-slot-top {background-color:#eee9df}
+.flat-slot-spine {background-color:#d6d0bf}
+.flat-film-assembly[data-angle-photo] .flat-slot-surface {background-color:transparent}
+.flat-film-assembly[hidden],.flat-slot-surface[hidden],.flat-slot-seated[hidden],.flat-slot-patch[hidden] {display:none}
 .flat-shelf {
   inset:auto;left:var(--rail-x);top:var(--rail-y);
   width:calc(100*var(--rail-unit));height:calc(56.25*var(--rail-unit));

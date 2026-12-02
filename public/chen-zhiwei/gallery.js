@@ -182,7 +182,11 @@
       button.style.visibility=matrix?'visible':'hidden';
       button.style.zIndex=String(1000-Math.round((solid?origins[i].layer:shape.rank)*100));
       button.style.opacity='1';
-      button.style.clipPath=!solid&&rise<1?'inset(0 0 '+((1-rise)*100).toFixed(2)+'% 0)':'';
+      if(!solid&&rise<1){
+        const rank=depthRank(i,timing.active);
+        button.style.clipPath=window.ArchiveStage?.galleryClip?.(rank,quad,w,h,timing)
+          || 'inset(0 0 '+((1-rise)*100).toFixed(2)+'% 0)';
+      }else button.style.clipPath='';
       button.style.setProperty('--sg-blank',(1-rise).toFixed(3));
       photo.style.opacity='1';
       const selected=middle===i&&p>.995;

@@ -122,6 +122,10 @@ function paintStage(){
       flatScreen.replaceChildren(media);
       if(media===v&&v.paused&&activeVideo===i)v.play().catch(()=>{});
     }
+    stage?.renderPlates?.({
+      phase,index:i,progress:scene.p,selection:scene.selection,collectionProgress:scene.collectionProgress,
+      fanProgress:scene.fan,galleryPosition:scene.pos,time:clock,reducedMotion:reduce.matches
+    });
   }
 }
 function bindStage(){
@@ -205,10 +209,12 @@ function paintUI(){
   show(opening,scene.home,!busy&&scene.home>.99);
   opening.style.transform="translate3d(0,"+(-exit*8)+"%,0) scale("+(1+exit*.055)+")";
   if(Math.abs(lastHero-exit)>.0001){hero?.render({progress:exit,time:clock});lastHero=exit}
-  const alpha=scene.phase==="film"?ramp(scene.p,.215,.315)*(1-scene.home):0;
+  const platePull=stage?.mode==="plates";
+  const alpha=scene.phase==="film"?(platePull?ramp(scene.p,.68,.86):ramp(scene.p,.215,.315))*(1-scene.home):0;
   const canOpen=!busy&&scene.p>.998&&!viewer.open;
   show(info,alpha,canOpen);info.style.translate=(10*(1-alpha))+"px 0";
-  show(hit,alpha,canOpen);show(shelf,scene.rackText*(1-scene.home),(!busy||canPickFilm())&&scene.rackText>.99);
+  const hitAlpha=platePull?alpha*ramp(scene.p,.79,.96):alpha;
+  show(hit,hitAlpha,canOpen);show(shelf,scene.rackText*(1-scene.home),(!busy||canPickFilm())&&scene.rackText>.99);
   const paper=ramp(scene.p,.18,.68);
   const footerAlpha=(1-paper)*sectionInk(scene.collectionProgress);
   document.body.style.setProperty("--detail-paper",paper);
@@ -315,7 +321,8 @@ function updateMotion(elapsed){
     }else if(collectionTravel===0)rackSelection=approach(rackSelection,selected,dt/320);
   }
   const atSlot=homeTravel===0 && rackSelection===selected;
-  const openFilm=wantsFilm&&atSlot&&clearFan&&collectionTravel===0;
+  const openFilm=wantsFilm&&atSlot&&clearFan&&collectionTravel===0
+    && (!clearFilm || (stage?.canStartPull?.(selected) ?? true));
   moveSleeve(filmMotion,openFilm?1:0,dt,openFilm?filmPullMs:filmReturnMs);
   if(wantsPhotos && clearFan)photoSelection=destination-firstStill;
   const openFan=wantsPhotos&&atSlot&&filmMotion.value===0&&collectionTravel===1;
