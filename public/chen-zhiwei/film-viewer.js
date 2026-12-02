@@ -31,6 +31,12 @@
     ctx.fillStyle=ramp;ctx.fillRect(0,0,1000,740);
     ctx.strokeStyle='#bdb8a8';ctx.lineWidth=4;ctx.strokeRect(2,2,996,736);
     ctx.fillStyle='#bfaa78';ctx.fillRect(23,8,12,724);
+    const caseImage=flatActive&&flat.querySelector('.flat-case-shell');
+    if(caseImage?.naturalWidth){
+      ctx.drawImage(caseImage,0,0,image.width,image.height);
+      ctx.fillStyle='#36382e';ctx.font='600 31px Arial';ctx.textBaseline='top';
+      ctx.fillText(flat.querySelector('span').textContent,.082*image.width,.088*image.height);
+    }
     const media=preview?.readyState>=2?preview:poster;
     if(media && (media.videoWidth||media.naturalWidth)){
       ctx.drawImage(media,ux*1000,uy*740,uw*1000,uh*740);

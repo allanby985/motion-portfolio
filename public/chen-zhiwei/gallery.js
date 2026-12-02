@@ -19,6 +19,7 @@
   let flatStage;
   let shelfSway=0;
   let decodingFallbackPhotos=false;
+  let requested=false;
 
   function loadStyle() {
     const url = new URL('gallery.css', base);
@@ -49,8 +50,6 @@
         <span class="sg-print"><span class="sg-print-title"></span><span class="sg-print-id"></span></span>
         <span class="sg-glint"></span>
       </span>`;
-    const photo = button.querySelector('img');
-    photo.src = new URL(catalog[index].src, base).href;
     button.querySelector('.sg-print-title').textContent = label;
     button.querySelector('.sg-print-id').textContent = String(index + 1).padStart(2, '0') + ' / 06';
     button.addEventListener('click', event => {
@@ -107,6 +106,26 @@
 
   const {depthRank,switchingShape,timings,openingArc}=window.PortfolioFanLayout;
 
+  function prepare() {
+    requested=true;
+    if (!cases.length || decodingFallbackPhotos || !(window.PortfolioMobileLite || window.ArchiveStage?.failed)) return;
+    decodingFallbackPhotos=true;
+    // Each small photograph already includes its printed sleeve. Load the
+    // gallery when its aisle is selected, while the camera is still moving.
+    cases.forEach(({button,photo},index)=>{
+      const item=catalog[index], preview=new Image();
+      const sleeve=item.src.replace(/p(\d+)\.jpg$/,'sleeve$1.webp');
+      preview.alt='';preview.decoding='async';preview.draggable=false;
+      preview.onerror=()=>{photo.firstElementChild.src=new URL(item.preview||item.src,base).href};
+      preview.onload=()=>{
+        const body=button.querySelector('.sg-body');
+        body.replaceChildren(preview);body.classList.add('sg-flat-preview');
+        button.classList.add('sg-rasterized');
+      };
+      preview.src=new URL(sleeve,base).href;
+    });
+  }
+
   function fallbackQuad(p,i,w,h,timing,shape) {
     const {width,height}=size;
     const {active,lift,turn,spread,track}=timing;
@@ -141,23 +160,7 @@
     const origins=window.ArchiveStage?.galleryOrigins?.();
     const solid=origins?.length===count&&origins.every(o=>o?.solid&&o?.quad?.length===4);
     if(!solid){
-      if(!decodingFallbackPhotos&&window.ArchiveStage?.failed){
-        // Hidden images ordinarily wait until extraction to decode. Prepare
-        // their pixels while the aisle moves or the seated deck is waiting.
-        decodingFallbackPhotos=true;
-        cases.forEach(({button,photo},index)=>{
-          const src=catalog[index].src.replace(/(?:^|\/)p(\d+)\.jpg$/,'/sleeve$1.webp');
-          if(src===catalog[index].src)return;
-          const preview=new Image();
-          preview.alt='';preview.decoding='async';preview.draggable=false;
-          preview.src=new URL(src,base).href;
-          preview.decode().then(()=>{
-            const body=button.querySelector('.sg-body');
-            body.replaceChildren(preview);body.classList.add('sg-flat-preview');
-            button.classList.add('sg-rasterized');
-          }).catch(()=>{photo.firstElementChild?.decode?.().catch(()=>{});});
-        });
-      }
+      if(requested&&!decodingFallbackPhotos)prepare();
       flatStage ||= document.querySelector('.flat-stage');
       shelfSway=Number(flatStage?.style.getPropertyValue('--sway'))||0;
     }
@@ -201,7 +204,7 @@
     stage.setAttribute('role', 'group');
     stage.setAttribute('aria-label', '图片作品');
     mount.append(stage);
-    decodingFallbackPhotos=false;
+    decodingFallbackPhotos=false;requested=false;
     cases = labels.map(makeCase);
     observer = new ResizeObserver(measure);
     observer.observe(mount);
@@ -213,7 +216,7 @@
     if (stage) draw();
   }
 
-  window.StillGallery = { init, render, sleeveWidth, viewportShape };
+  window.StillGallery = { init, render, prepare, sleeveWidth, viewportShape };
 })();
 
 

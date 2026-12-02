@@ -8,7 +8,7 @@ const interval = (x, a, b) => smooth((x-a)/(b-a));
 const mix = THREE.MathUtils.lerp;
 const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
 const up = V(0,1,0);
-const stage = { loaded:false, failed:false, ready:Promise.resolve(false), init, render, stats, galleryOrigins, captureFilmCase, hitSelectedFilm };
+const stage = { mode:'webgl', loaded:false, failed:false, ready:Promise.resolve(false), init, render, stats, galleryOrigins, captureFilmCase, hitSelectedFilm, prepareGallery };
 const filmFiles=[];
 const filmRows=[-4,-2,0,2,4];
 // The still collection occupies the adjacent physical lane. Its front slot
@@ -16,7 +16,8 @@ const filmRows=[-4,-2,0,2,4];
 const galleryLane=-1, galleryRows=[2,1,0,-1,-2,-3];
 const galleryAnchor=filmRows.at(-1),galleryCrest=galleryAnchor+galleryRows[0];
 const stills=window.PortfolioStills;
-const photoCases=[],photoLoads=[];
+const photoCases=[];
+let galleryRequested=false, galleryLoading;
 const zAxis=V(0,0,1), identityRotation=new THREE.Quaternion();
 let galleryPosition=0,softwareRaster=false,hiddenFilm=-1;
 const rackSky=new THREE.Color('#ece8e1'),filmPaper=new THREE.Color('#e9e8e1');
@@ -74,16 +75,14 @@ function init(container){
  fallback.position.y=1.85;cassette.add(fallback);
  makeCover();
  screenGroup=new THREE.Group();screenGroup.add(cover,slotLabel);scene.add(screenGroup);
- if(!softwareRaster){
-  primeGalleryPrograms();
-  Promise.all(photoLoads).then(prepareGalleryAtIdle);
- }
- stage.ready=Promise.all([loadCassette(),...(softwareRaster?photoLoads:[])]).then(()=>{
+ if(!softwareRaster)primeGalleryPrograms();
+ if(galleryRequested)prepareGallery();
+ stage.ready=loadCassette().then(()=>{
   buildFilmFiles();modelReady=true;
   if(softwareRaster){
    // Rasterizer shader compilation and first texture uploads would otherwise interrupt the physical takeout.
    const saved=last;
-   render({phase:'gallery',index:4,selection:4,fanProgress:.72,galleryPosition:0,time:0,reducedMotion:true});
+   render({phase:'gallery',index:4,selection:4,fanProgress:.72,galleryPosition:0,time:0,reducedMotion:true,warmup:true});
    renderer.getContext().finish();
    last=saved;lastClock=null;animTime=0;
   }
@@ -387,7 +386,7 @@ function buildPhotoCases(){
   const marker=new THREE.Mesh(new THREE.PlaneGeometry(4.10,.51),new THREE.MeshBasicMaterial({map:indexMap,transparent:true,depthWrite:false,toneMapped:false}));
   marker.name='still-slot-'+(i+1);marker.position.set(0,1.42,.217);g.add(marker);
   const item={g,detail,pic,revealUniform,marker,indexMap,ready:false};
-  photoLoads.push(new Promise(resolve=>imageLoader.load(new URL(stills[i].src,import.meta.url).href,map=>{
+  item.loadPhoto=()=>new Promise(resolve=>imageLoader.load(new URL(stills[i].src,import.meta.url).href,map=>{
    map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
    const ratio=map.image.naturalWidth/map.image.naturalHeight;const pw=Math.min(4.15,2.713*ratio);
    if(softwareRaster){
@@ -397,10 +396,23 @@ function buildPhotoCases(){
     map.colorSpace=THREE.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
    }
    pic.scale.set(pw,pw/ratio,1);pic.material.map=map;pic.material.needsUpdate=true;item.ready=true;lastKey='';resolve();
-  },undefined,()=>resolve())));
+  },undefined,()=>resolve()));
   
   photoCases.push(item);
  }
+}
+function prepareGallery(){
+ galleryRequested=true;
+ if(!photoCases.length||stage.failed)return;
+ if(!galleryLoading){
+  galleryLoading=Promise.all(photoCases.map(item=>item.loadPhoto())).then(()=>{
+   // A reduced-motion gallery at rest has no animation loop to repaint a
+   // photograph that arrived after the selected sleeve finished opening.
+   if(last.phase==='gallery'&&last.reducedMotion&&!document.hidden)render(last);
+   if(!softwareRaster)prepareGalleryAtIdle();
+  });
+ }
+ return galleryLoading;
 }
 const lanePitch=.58, safeShelfTop=4.40;
 const {depthRank,timings,openingArc}=window.PortfolioFanLayout;
@@ -569,6 +581,7 @@ function render(state={}){
  if(phase==='hero'){renderer.domElement.style.visibility='hidden';return true;}
  renderer.domElement.style.visibility='visible';if(!size())return false;
  const gallery=phase==='gallery',p=phase==='film'?calm(Number(state.progress)||0):0;
+ if(gallery&&!state.warmup&&!galleryRequested)prepareGallery();
  collection=Number.isFinite(state.collectionProgress)?calm(state.collectionProgress):(gallery?1:0);
  focusLane=galleryLane*collection;
  const rawFan=gallery?calm(state.fanProgress??1):0,fan=smooth(rawFan);
@@ -694,8 +707,7 @@ function captureFilmCase(){
  }};
 }
 function stats(){return {modelReady,softwareRaster,meshCount,triangles:triangleCount,drawCalls:drawCount,width:w,height:h,displayBounds};}
-window.ArchiveStage=stage;
-window.dispatchEvent(new Event('archive-stage-ready'));
+export default stage;
 
 
 

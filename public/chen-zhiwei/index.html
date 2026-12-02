@@ -4,17 +4,63 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e8e1">
 <meta name="description" content="陈志威的产品动画与建筑表现作品集，收录五部影片与六幅静帧。">
 <title>陈志威 · 产品动画作品集</title>
+<script>
+// Remember a swipe begun on the résumé while the main controls are downloading.
+if (navigator.maxTouchPoints > 0 && !location.hash) {
+  (() => {
+    let start, direction = 0, handoff;
+    function begin(event) {
+      const target = event.target;
+      const eligible = event.touches.length === 1 && target.closest?.('#experience') &&
+        !target.closest('a,button,input,select,textarea');
+      const point = event.touches[0];
+      start = eligible ? {identifier:point.identifier,clientX:point.clientX,clientY:point.clientY} : null;
+      if (!eligible) direction = 0;
+    }
+    function cleanup() {
+      document.removeEventListener('touchstart', begin);
+      document.removeEventListener('touchend', finish);
+      document.removeEventListener('touchcancel', cancel);
+    }
+    function cancel() {
+      start = null; direction = 0;
+      if (handoff) cleanup();
+    }
+    function finish(event) {
+      if (start && !event.touches.length) {
+        const point = [...event.changedTouches].find(p => p.identifier === start.identifier);
+        if (point) {
+          const dy = start.clientY - point.clientY, dx = Math.abs(point.clientX - start.clientX);
+          direction = Math.abs(dy) >= Math.max(30,Math.min(48,innerHeight*.06)) && Math.abs(dy) >= dx*1.3 ? Math.sign(dy) : 0;
+        }
+      }
+      start = null;
+      if (handoff) { cleanup(); handoff(direction); }
+    }
+    document.addEventListener('touchstart', begin, {passive:true});
+    document.addEventListener('touchend', finish, {passive:true});
+    document.addEventListener('touchcancel', cancel, {passive:true});
+    window.takeInitialPortfolioSwipe = accept => {
+      delete window.takeInitialPortfolioSwipe;
+      handoff = accept;
+      document.removeEventListener('touchstart', begin);
+      if (!start) { cleanup(); accept(direction); }
+    };
+  })();
+}
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23222921'/%3E%3Cpath fill='none' stroke='%23f1efe4' stroke-width='6' d='M37 17a17 17 0 1 0 3 26M31 24h18L34 40h17'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css?v=f5e0f8edf4"><link rel="stylesheet" href="hero-art.css?v=7664053c05"><link rel="stylesheet" href="gallery.css?v=ec25176567"><link rel="stylesheet" href="film-viewer.css?v=7b2a742af0"><link rel="stylesheet" href="viewport.css?v=1453b19f2c">
-<script src="stills.js?v=b44272ad63"></script><script src="hero-art.js?v=d0c39f7567" defer></script><script src="gallery.js?v=d2a9056c4d" defer></script><script type="module" src="stage.js?v=dd04d1dadd"></script><script src="film-viewer.js?v=08ec026d16" defer></script><script src="app.js?v=e12491c6f5" defer></script>
+<link rel="stylesheet" href="site.css?v=2c90b7b8b0"><link rel="stylesheet" href="hero-art.css?v=0afcb1a503"><link rel="stylesheet" href="gallery.css?v=ec25176567"><link rel="stylesheet" href="film-viewer.css?v=7b2a742af0"><link rel="stylesheet" href="viewport.css?v=6a60950ef4">
+<script src="stills.js?v=7927db8bd5" defer></script><script src="hero-art.js?v=55efc05bce" defer></script><script src="gallery.js?v=0830f5f890" defer></script><script type="module" src="stage-entry.js?v=943d4d2c82" data-stage-src="stage.js?v=d29a37bd00"></script><script src="film-viewer.js?v=cbdc326ade" defer></script><script src="app.js?v=8b4e46ac3b" defer></script>
 </head>
 <body>
 <main id="experience" aria-label="陈志威的个人作品集" data-view="hero">
 <div id="stage" aria-hidden="true"></div>
 <section id="opening" aria-label="求职简历">
-  <div class="left-axis" aria-hidden="true"><i></i></div><div id="hero-art" aria-hidden="true"></div>
+  <div class="left-axis" aria-hidden="true"><i></i></div>
+  <div id="hero-art" aria-hidden="true"><div class="czw-case-art"><div class="czw-case-rail"></div><img class="czw-title-cover" src="media/hero-cover-sm.webp" srcset="media/hero-cover-sm.webp 416w, media/hero-cover.webp 760w" sizes="(max-aspect-ratio: 11/10) 32vw, 21vw" width="760" height="548" alt="" decoding="async"></div></div>
   <article class="resume-frame">
-    <canvas class="plate-optics" aria-hidden="true"></canvas><i class="screw tl" aria-hidden="true"></i><i class="screw tr" aria-hidden="true"></i><i class="screw bl" aria-hidden="true"></i><i class="screw br" aria-hidden="true"></i>
+    <img class="plate-optics" src="media/profile-plate.webp" width="1024" height="796" alt="" aria-hidden="true" decoding="async"><i class="screw tl" aria-hidden="true"></i><i class="screw tr" aria-hidden="true"></i><i class="screw bl" aria-hidden="true"></i><i class="screw br" aria-hidden="true"></i>
     <div class="resume-paper">
       <div class="sheet-id"><span>PERSONAL PROFILE</span><span>求职简历</span></div>
       <h1>陈志威</h1>

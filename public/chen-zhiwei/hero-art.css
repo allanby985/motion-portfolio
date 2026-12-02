@@ -1,6 +1,7 @@
 #hero-art .czw-case-art, .czw-case-rail {position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none}
 .czw-case-art {isolation:isolate;transform-origin:25% 55%}
 .czw-case-rail {contain:layout paint style}
+.czw-case-rail .czw-clear-sleeve {background-image:url("media/hero-sleeve.webp")}
 .czw-clear-sleeve {display:block;position:absolute;left:0;top:0;width:21cqw;aspect-ratio:420 / 325;transform-origin:0 0;background-repeat:no-repeat;background-size:100% 100%;border-radius:1.5%;box-shadow:.04cqw .13cqw .11cqw -.06cqw #6c675660,.11cqw .42cqw .43cqw -.24cqw #746d572c;will-change:transform}
 .czw-clear-sleeve::before {content:"";position:absolute;left:-1.7%;width:2.5%;top:.87%;height:98.9%;background:linear-gradient(90deg,#a39675b8,#ebe8d7 42%,#d4c9aa 66%,#fffcf0c9);clip-path:polygon(0 1%,100% 0,100% 99%,0 100%)}
 .czw-clear-sleeve::after {content:"";position:absolute;left:.35%;width:98.5%;height:1.15%;bottom:-.38%;background:linear-gradient(#fffdef,#aba894 52%,#d2ceba);transform:skewX(-42deg)}
