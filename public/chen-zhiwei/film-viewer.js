@@ -7,50 +7,18 @@
   const lerp = (a,b,t) => a + (b-a)*t;
   const rect = (x,y,w,h) => ({x,y,w,h});
   const blend = (a,b,t) => rect(lerp(a.x,b.x,t),lerp(a.y,b.y,t),lerp(a.w,b.w,t),lerp(a.h,b.h,t));
-  const relative = (r,parent) => rect((r.left-parent.left)/parent.width,(r.top-parent.top)/parent.height,r.width/parent.width,r.height/parent.height);
 
   function bounds(points) {
     const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
     return rect(Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
   }
 
-  function fallback(root, preview, poster) {
-    const stage=root.getBoundingClientRect();
-    const flat=root.querySelector('.flat-file'), face=root.querySelector('.flat-screen');
-    const flatActive=flat && !flat.closest('[hidden]') && flat.getBoundingClientRect().width>0;
-    const outer=flatActive?relative(flat.getBoundingClientRect(),stage):rect(.05,.2125,.475,.625);
-    const inner=flatActive?relative(face.getBoundingClientRect(),stage):
-      rect(outer.x+outer.w*.082,outer.y+outer.h*.175,outer.w*.876,outer.h*.666);
-    const ux=(inner.x-outer.x)/outer.w,uy=(inner.y-outer.y)/outer.h;
-    const uw=inner.w/outer.w,uh=inner.h/outer.h;
-    const image=document.createElement('canvas');
-    image.width=1000; image.height=740;
-    const ctx=image.getContext('2d');
-    const ramp=ctx.createLinearGradient(0,0,1000,740);
-    ramp.addColorStop(0,'#faf8f0');ramp.addColorStop(.45,'#e5dfcf');ramp.addColorStop(1,'#c7c1b2');
-    ctx.fillStyle=ramp;ctx.fillRect(0,0,1000,740);
-    ctx.strokeStyle='#bdb8a8';ctx.lineWidth=4;ctx.strokeRect(2,2,996,736);
-    ctx.fillStyle='#bfaa78';ctx.fillRect(23,8,12,724);
-    const caseImage=flatActive&&flat.querySelector('.flat-case-shell');
-    if(caseImage?.naturalWidth){
-      ctx.drawImage(caseImage,0,0,image.width,image.height);
-      ctx.fillStyle='#36382e';ctx.font='600 31px Arial';ctx.textBaseline='top';
-      ctx.fillText(flat.querySelector('span').textContent,.082*image.width,.088*image.height);
-    }
-    const media=preview?.readyState>=2?preview:poster;
-    if(media && (media.videoWidth||media.naturalWidth)){
-      ctx.drawImage(media,ux*1000,uy*740,uw*1000,uh*740);
-    }
-    const setSourceHidden=hidden=>{if(flatActive)flat.style.visibility=hidden?'hidden':'';};
-    return {image,outer,inner,setSourceHidden};
-  }
-
-  function capture(root,preview,poster) {
+  function capture() {
     let result;
-    try { result=window.ArchiveStage?.captureFilmCase?.(); } catch { /* Flat renderer remains available. */ }
-    if (!result?.canvas?.width || !result.caseQuad || !result.screenQuad) return fallback(root,preview,poster);
+    try { result=window.ArchiveStage?.captureFilmCase(); } catch { return null; }
+    if (!result?.canvas?.width || !result.canvas.height || !result.caseQuad || !result.screenQuad) return null;
     return {image:result.canvas,outer:bounds(result.caseQuad),inner:bounds(result.screenQuad),
-      setSourceHidden:result.setSourceHidden || window.ArchiveStage?.setViewerCaseHidden || (()=>{})};
+      setSourceHidden:result.setSourceHidden};
   }
 
   function toViewport(r,stage) {
@@ -166,9 +134,12 @@
     return {surface,frame:null,password};
   }
 
-  function open({viewer,box,root,info,preview,poster,player,title,finish}){
-    if(session)return;
-    const face=capture(root,preview,poster),canvas=document.createElement('canvas');
+  function open({viewer,box,root,info,player,title,finish}){
+    if(session)return false;
+    const face=capture();
+    if(!face)return false;
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:true});
+    if(!ctx)return false;
     canvas.className='fv-case';canvas.setAttribute('aria-hidden','true');
     const {surface,frame,password}=playerSurface(player,title);
     const playerTools=document.createElement('div');playerTools.className='fv-tools';
@@ -193,14 +164,27 @@
     }
     playerTools.append(originalLink(player.shareUrl,title,true));
     viewer.querySelector('.viewer-bar').insertBefore(playerTools,viewer.querySelector('#close-viewer'));
-    const ctx=canvas.getContext('2d',{alpha:true});
     const s={viewer,root,shell:root.closest('#experience')||root,info,surface,frame,playerTools,canvas,ctx,face,cuts:sourceCuts(face.image,face.outer,face.inner),
       reduce:matchMedia('(prefers-reduced-motion: reduce)'),progress:0,direction:1,raf:0,finish};
     session=s;s.shell.classList.add('fv-source');viewer.classList.add('fv-active');
     box.replaceChildren(canvas,surface);viewer.showModal();paint(s);face.setSourceHidden(true);
-    s.redraw=()=>paint(s);
+    s.redraw=()=>{
+      const stage=root.getBoundingClientRect(),source=s.shell.querySelector('#film-hit').getBoundingClientRect();
+      if(stage.width && stage.height && source.width && source.height){
+        // The scene measures this same frame when switching between side-by-side
+        // and stacked layouts. Keep the return path attached after rotation.
+        const outer=rect((source.left-stage.left)/stage.width,(source.top-stage.top)/stage.height,
+          source.width/stage.width,source.height/stage.height);
+        const x=s.cuts.x,y=s.cuts.y,w=face.image.width,h=face.image.height;
+        face.outer=outer;
+        face.inner=rect(outer.x+outer.w*x[1]/w,outer.y+outer.h*y[1]/h,
+          outer.w*(x[2]-x[1])/w,outer.h*(y[2]-y[1])/h);
+      }
+      paint(s);
+    };
     window.addEventListener('resize',s.redraw);
     s.last=performance.now();s.raf=requestAnimationFrame(now=>update(s,now));
+    return true;
   }
 
   function close() {

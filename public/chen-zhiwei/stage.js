@@ -30,11 +30,12 @@ const rackBatches=[];
 const rackFrustum=new THREE.Frustum(), rackProjection=new THREE.Matrix4();
 const rackTest=new THREE.Sphere(new THREE.Vector3(),3.45), rackTransform=new THREE.Matrix4();
 let sourceCells=[];
-let root, renderer, scene, camera, field, cassette, label, labelCanvas, cover, slotLabel, strip, fallback, layout;
+let root, renderer, scene, camera, field, cassette, label, labelCanvas, cover, slotLabel, strip;
 let triangleCount=0, drawCount=0, poseStamp='';
 let modelReady = false, last = {phase:'hero'}, lastKey='', lastProgress=-1, lastIndex=-1;
 let compositeScene, compositeCamera, target, grade;
 let w=0,h=0, meshCount=0, videoTexture=null, selectedMedia=null, videoTime=-10;
+let contextLost=false,lossTimer=0,frameDirty=true;
 const rackYaw=THREE.MathUtils.degToRad(59), rackElev=THREE.MathUtils.degToRad(19);
 const cellWidth=5.24, cellPitch=.62;
 function standard(color, roughness=.52, metalness=.03) {
@@ -50,7 +51,7 @@ function init(container){
  try {
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  } catch(error) {
-  stage.failed=true; console.warn('3D stage unavailable',error); return stage;
+  stage.failed=true;window.dispatchEvent(new Event('archive-stage-unavailable'));return stage;
  }
  const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
  const gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
@@ -71,8 +72,6 @@ function init(container){
  buildArray();
  buildPhotoCases();
  cassette=new THREE.Group();scene.add(cassette);
- fallback=new THREE.Mesh(beveled(5,3.7,.30,.035),standard('#e5ddd0',.31));
- fallback.position.y=1.85;cassette.add(fallback);
  makeCover();
  screenGroup=new THREE.Group();screenGroup.add(cover,slotLabel);scene.add(screenGroup);
  if(!softwareRaster)primeGalleryPrograms();
@@ -89,9 +88,26 @@ function init(container){
   stage.loaded=true;lastKey='';render(last);
   root.dispatchEvent(new CustomEvent('archive-model-loaded',{bubbles:true}));
   return true;
- }).catch(e=>{console.error('Archive assembly load failed',e);stage.failed=true;return false;});
- new ResizeObserver(()=>{lastKey='';render(last)}).observe(root);
- cv.addEventListener('webglcontextrestored',()=>{lastKey='';renderer.shadowMap.needsUpdate=true;render(last);});
+ }).catch(e=>{console.error('Archive assembly load failed',e);stage.failed=true;window.dispatchEvent(new Event('archive-stage-unavailable'));return false;});
+ const observer=new ResizeObserver(()=>{
+  frameDirty=true;lastKey='';render(last);
+  if(last.phase==='gallery')window.StillGallery?.render();
+ });
+ observer.observe(root);observer.observe(document.getElementById('film-hit'));
+ cv.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();contextLost=true;clearTimeout(lossTimer);
+  lossTimer=setTimeout(()=>{if(contextLost)window.dispatchEvent(new Event('archive-stage-unavailable'))},2600);
+ });
+ // Three recreates its renderer state first. Existing geometry, uniforms and
+ // source media are retained, so the first restored frame uses the same pose.
+ cv.addEventListener('webglcontextrestored',()=>{
+  clearTimeout(lossTimer);contextLost=false;frameDirty=true;lastKey='';lastProgress=-1;
+  renderer.shadowMap.enabled=!softwareRaster;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+  if(videoTexture)videoTexture.needsUpdate=true;
+  render(last);if(last.phase==='gallery')window.StillGallery?.render();
+  window.dispatchEvent(new Event('archive-stage-restored'));
+ });
  render(last);return stage;
 }
 // Start one representative deck compiling while local photographs decode.
@@ -145,8 +161,11 @@ async function prepareGalleryAtIdle(){
  schedule();
 }
 function setupComposite(){
- target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
- target.samples=2;target.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
+ const floatColor=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
+ target=new THREE.WebGLRenderTarget(1,1,{type:floatColor?THREE.HalfFloatType:THREE.UnsignedByteType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+ const gl=renderer.getContext(),samples=gl.getInternalformatParameter(gl.RENDERBUFFER,floatColor?gl.RGBA16F:gl.RGBA8,gl.SAMPLES);
+ target.samples=Array.from(samples||[]).some(n=>n>=2)?Math.min(2,renderer.capabilities.maxSamples):0;
+ target.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
  compositeScene=new THREE.Scene();compositeCamera=new THREE.Camera();
  grade=new THREE.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:{
    beauty:{value:target.texture}, depthMap:{value:target.depthTexture},extent:{value:new THREE.Vector2(12,7)},resolution:{value:new THREE.Vector2(1,1)},paper:{value:filmPaper},detail:{value:0},gallery:{value:0}},
@@ -281,11 +300,11 @@ function buildArray(){
  group(sideScrew,boltMat,[[-2.50,3.594,-.036],[-2.5,.095,-.036]]);
  renderer.shadowMap.needsUpdate=true;
 }
-function cullRack(focus,time,lastFilmRow){
+function cullRack(focus,time){
  rackFrustum.setFromProjectionMatrix(rackProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const visible=[];
  for(const [row,lane] of sourceCells){
-   if(lane===0 && (modelReady?filmRows.includes(row):row===lastFilmRow))continue;
+   if(lane===0 && filmRows.includes(row))continue;
    if(lane===galleryLane&&galleryRows.includes(row-galleryAnchor))continue;
    const pos=locateCell(row,lane,focus,time);
    rackTest.center.set(pos[0],pos[1]+1.85+field.position.y,pos[2]);
@@ -415,7 +434,7 @@ function prepareGallery(){
  return galleryLoading;
 }
 const lanePitch=.58, safeShelfTop=4.40;
-const {depthRank,timings,openingArc}=window.PortfolioFanLayout;
+const {depthRank,timings,openingArc,sleeveWidth,viewportShape}=window.PortfolioFanLayout;
 const parkingLabels=stills.map((_,i)=>i).sort((a,b)=>depthRank(a,0)-depthRank(b,0));
 function galleryLiftHeight(focus,time){
  let lowest=Infinity;
@@ -424,7 +443,7 @@ function galleryLiftHeight(focus,time){
 }
 function posePhotoCases(focus,time,aim,right,vup,direction,span,aspect,motion,liftHeight){
  const {active,fanIndex,lift,turn,spread,exchange:f}=motion;
- const cw=window.StillGallery.sleeveWidth(span*aspect,span),ch=cw*.6875,widthFraction=cw/(span*aspect);
+ const cw=sleeveWidth(span*aspect,span),ch=cw*.6875,widthFraction=cw/(span*aspect);
  const baseline=galleryRows.map(row=>{
    const [x,y,z]=locateCell(galleryAnchor+row,galleryLane,focus,time);
    return V(x,y+1.85+liftHeight*lift,z);
@@ -438,7 +457,7 @@ function posePhotoCases(focus,time,aim,right,vup,direction,span,aspect,motion,li
  for(let i=0;i<photoCases.length;i++){
    const {g,detail,pic}=photoCases[i],rank=depthRank(i,active);
    const local=baseline[rank].clone().sub(mean).lerp(V(-.035*rank,.023*rank,(2.5-rank)*lanePitch),turn);
-   const shape=window.StillGallery.viewportShape(i,fanIndex,f,widthFraction,aspect),arc=openingArc(spread,shape);
+   const shape=viewportShape(i,fanIndex,f,widthFraction,aspect),arc=openingArc(spread,shape);
    // All six sleeves open in the same moving plane. Roll cannot pitch a corner
    // into a neighbor when the last part of the turn overlaps the first fan motion.
    const target=V((shape.x-.5)*span*aspect,(.419-shape.y)*span,(2.5-shape.rank)*lanePitch);
@@ -505,7 +524,6 @@ async function loadCassette(){
   if(name==='Frosted_Polymer')mesh.renderOrder=1;
   cassette.add(mesh);meshCount++;
  }
- fallback.visible=false;
 }
 function makeCover(){
  strip=new THREE.Mesh(new THREE.BoxGeometry(.105,3.62,.016),standard('#c3a360',.30,.48));
@@ -561,14 +579,16 @@ function updateCover(media){
  }
  return false;
 }
-let detailFrame={x:.2975,y:.53,width:.5169};
+let detailFrame={x:.2975,y:.53,width:.5169},mastBottom=0;
 function size(){
  const nw=root.clientWidth,nh=root.clientHeight;
  if(!nw||!nh)return false;
- if(w!==nw||h!==nh){
+ if(frameDirty||w!==nw||h!==nh){
+  frameDirty=false;
   w=nw;h=nh;
   // The button is also the responsive position of the physical 5 × 3.7 cover.
   const viewport=root.getBoundingClientRect(),frame=document.getElementById('film-hit').getBoundingClientRect();
+  mastBottom=(document.querySelector('.mast').getBoundingClientRect().bottom-viewport.top)/h;
   if(frame.width>0)detailFrame={x:(frame.x-viewport.x+frame.width/2)/w,
     y:(frame.y-viewport.y+frame.height/2)/h,width:frame.width/w};
   const budget=Math.sqrt((softwareRaster?116000:1700000)/(w*h));renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45,budget));
@@ -576,7 +596,7 @@ function size(){
  }return true;
 }
 function render(state={}){
- last=state;if(!renderer)return false;
+ last=state;if(!renderer||contextLost||stage.failed)return false;
  const phase=state.phase||'hero', index=Math.max(0,Math.min(4,state.index|0));
  if(phase==='hero'){renderer.domElement.style.visibility='hidden';return true;}
  renderer.domElement.style.visibility='visible';if(!size())return false;
@@ -626,7 +646,6 @@ function render(state={}){
    tag.material.opacity=1-interval(collection,.15,.88);
    for(const mesh of optics)mesh.visible=resonance>.17||(i===index&&collection<.65);
  }
- if(!modelReady)cassette.position.set(0,base+lift,anchorRow*cellPitch);
  screenGroup.visible=index!==hiddenFilm;
  screenGroup.position.set(0,base+lift,anchorRow*cellPitch);
  const aim=V(focusLane*cellWidth,mix(focusBase,base,orbit)+1.85+lift*orbit,mix(focus,anchorRow,orbit)*cellPitch);
@@ -644,10 +663,30 @@ function render(state={}){
   field.updateWorldMatrix(true,false);
   posePhotoCases(focus,t,aim,right,vup,direction,span,aspect,fanMotion,liftHeight);
  }else gallerySlots=[];
+ // Keep the rising assembly below the mast in narrow or short viewports.
+ // This translation is applied to the shared camera after posing the solids,
+ // so the rack, foreground occluders and the projected interaction agree.
+ const fit=Math.max(1-interval(aspect,1.1,1.4),1-interval(h,520,650));
+ const framing=displayBounds?interval(p,0,.085)*(1-interval(p,.85,1)):
+   gallery?interval(rawFan,0,.06)*(1-interval(rawFan,.48,.8)):0;
+ if(fit*framing>0){
+   const points=displayBounds?displayBounds.quad:gallerySlots.flatMap(slot=>slot.quad);
+   const top=Math.min(...points.map(q=>q.y));
+   const endTop=detailFrame.y-.37*detailFrame.width*aspect;
+   const margin=displayBounds?Math.min(mastBottom+8/h,endTop-2/h):mastBottom+8/h;
+   const gap=margin-top,soft=6/h;
+   const extra=gap<=-soft?0:gap>=soft?gap:(gap+soft)**2/(4*soft);
+   const shift=extra*fit*framing;
+   if(shift>0){
+     camera.position.addScaledVector(vup,span*shift);camera.updateMatrixWorld();
+     if(displayBounds)displayBounds=getBounds(0,base+lift,anchorRow*cellPitch+.205);
+     for(const slot of gallerySlots){slot.y+=shift;for(const q of slot.quad)q.y+=shift}
+   }
+ }
  scene.fog.near=mix(61.0,62.5,orbit);scene.fog.far=mix(73,78.5,orbit);
  cover.visible=Boolean(selectedMedia)&&!gallery;cover.material.opacity=interval(p,.42,.8);cover.material.depthWrite=cover.material.opacity>.99;
  slotLabel.visible=cover.visible;slotLabel.material.opacity=cover.material.opacity*.72;
- cullRack(focus,t,anchorRow);
+ cullRack(focus,t);
  const shadowState=t+3*p+rawFan+2*collection;
  if(lastProgress<0||Math.abs(shadowState-lastProgress)>.14){
    renderer.shadowMap.needsUpdate=true;lastProgress=shadowState;

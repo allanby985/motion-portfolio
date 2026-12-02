@@ -1,4 +1,11 @@
 #viewer.fv-active { background:transparent; --fv-shade:0; --fv-controls:0; }
+#viewer.work-index {background:#eeece4;color:#22271f}
+#viewer.work-index .viewer-bar {background:#eeece4;border-bottom:1px solid #bcbbae;padding-bottom:12px}
+#viewer.work-index #viewer-box {inset:64px 0 0;display:block;overflow:auto;padding:clamp(18px,6vw,64px)}
+#viewer.work-index #viewer-box>* {width:auto;height:auto;max-width:42rem;margin:0 auto}
+#viewer.work-index ol {padding:1.2em 0 1.2em 2em}
+#viewer.work-index li {border-bottom:1px solid #c6c5b9}
+#viewer.work-index a {display:block;padding:12px 4px;color:inherit}
 #viewer.fv-active::backdrop { background:transparent; }
 #viewer.fv-active #viewer-box { display:block; background:rgb(29 30 26 / var(--fv-shade)); }
 #viewer.fv-active #viewer-box>.fv-case { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; }

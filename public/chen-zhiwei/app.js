@@ -26,7 +26,6 @@ const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const ramp=(x,a,b)=>smooth((x-a)/(b-a));
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 const touchDevice=matchMedia("(pointer: coarse)");
-const mobileMedia=!!window.PortfolioMobileLite;
 const filmRack=i=>1+2*i;
 const photoRack=1+2*films.length, firstStill=photoRack+1, lastStep=photoRack+stills.length;
 const filmIndex=step=>Math.min(films.length-1,Math.max(0,Math.floor((step-1)/2)));
@@ -37,7 +36,7 @@ function view(step){
 }
 const scene={home:1,p:0,fan:0,pos:0,index:0,selection:0,collectionProgress:0,collection:"film",phase:"rack",rackText:0};
 
-let current=0,destination=0,journey=null,raf=0,stage=null,hero=null;
+let current=0,destination=0,journey=null,raf=0,stage=null,hero=null,stageUnavailable=false;
 // The record has its own physical clock. Wheel packets only select a destination.
 const filmMotion={value:0,direction:0,turnTime:0};
 const fanMotion={value:0,direction:0,turnTime:0};
@@ -50,54 +49,22 @@ let lastFrame=0,clock=0,lastPaint=-1000,uiDirty=true;
 let detailFocusOrigin=null,pendingDetailFocus=null,pendingReturnFocus=null,focusing=false;
 const posters=films.map(()=>{const img=new Image();img.decoding="async";return img});
 const videos=films.map(()=>{const v=document.createElement("video");v.muted=true;v.loop=true;v.playsInline=true;v.preload="none";v.addEventListener("loadeddata",refresh);return v});
-const stillPreviews=[];
-let mobileClip=-1;
-const flat=document.createElement("div");flat.className="flat-stage";flat.hidden=true;flat.innerHTML='<div class="flat-shelf"></div><div class="flat-file"><img class="flat-case-shell" alt="" decoding="async"><span>CZW　/　MOTION ARCHIVE</span><div class="flat-screen"></div></div>';
-flat.toggleAttribute("data-mobile-media",mobileMedia);
-stageBox.append(flat);
-const flatScreen=flat.querySelector(".flat-screen"),flatLabel=flat.querySelector(".flat-file>span"),flatShell=flat.querySelector(".flat-case-shell");
-let flatIndex=-1;
 function loadPoster(i){
   const poster=posters[i];
-  if(poster&&!poster.hasAttribute("src"))poster.src=(mobileMedia?"media/mobile/v":"media/v")+(i+1)+(mobileMedia?".webp":".jpg");
+  if(poster&&!poster.hasAttribute("src"))poster.src="media/v"+(i+1)+".jpg";
   return poster;
-}
-function releaseIncompleteClip(except){
-  if(!mobileMedia||mobileClip<0||mobileClip===except)return;
-  const clip=videos[mobileClip];mobileClip=-1;
-  const buffered=clip.buffered;
-  if(!Number.isFinite(clip.duration)||!buffered.length||buffered.end(buffered.length-1)<clip.duration-.12){
-    clip.pause();clip.removeAttribute("src");clip.load();
-  }
 }
 function preload(i){
   const v=videos[i];
   if(!v)return;
   loadPoster(i);
-  if(mobileMedia){releaseIncompleteClip(i);mobileClip=i}
   if(!v.hasAttribute("src")){
-    v.preload="auto";v.src=(mobileMedia?"media/mobile/v":"media/v")+(i+1)+".mp4";v.load();
+    v.preload="auto";v.src="media/v"+(i+1)+".mp4";v.load();
   }
-}
-function prepareStill(i){
-  const item=window.PortfolioStills[i];
-  if(!mobileMedia||!item?.preview)return null;
-  if(!stillPreviews[i]){
-    const img=new Image();img.decoding="async";img.alt=item.title;img.src=item.preview;
-    stillPreviews[i]=img;
-  }
-  return stillPreviews[i];
 }
 function prepareSection(to){
-  if(mobileMedia){
-    if(to>=filmRack(3))flat.setAttribute("data-film-end","");
-    if(to>=photoRack)flat.setAttribute("data-paper-aisle","");
-  }
-  if(to>=photoRack){
-    window.StillGallery?.prepare?.();
-    stage?.prepareGallery?.();
-    if(to>=firstStill)prepareStill(to-firstStill);
-  }else if(to>0)loadPoster(filmIndex(to));
+  if(to>=photoRack)stage?.prepareGallery();
+  else if(to>0)loadPoster(filmIndex(to));
 }
 function selectVideo(i){
   if(activeVideo===i)return;
@@ -106,32 +73,24 @@ function selectVideo(i){
   if(i>=0){preload(i);videos[i].play().catch(()=>{})}
 }
 function paintStage(){
+  if(!stage?.loaded||stage.failed)return;
   const phase=scene.home>=.999?"hero":scene.phase;
   const i=scene.index,v=videos[i],media=phase==="film"?(v.readyState>=2?v:loadPoster(i)):null;
-  if(stage&&!stage.failed){
-    flat.hidden=true;
-    stage.render({phase,index:i,progress:scene.p,fanProgress:scene.fan,galleryPosition:scene.pos,selection:scene.selection,collectionProgress:scene.collectionProgress,time:clock,media,reducedMotion:reduce.matches});
-  }else{
-    if((phase==="film"||phase==="rack")&&!flatShell.hasAttribute("src"))flatShell.src="media/mobile/film-case.webp";
-    flat.hidden=phase==="hero";flat.dataset.phase=phase;flat.style.setProperty("--fp",scene.p);
-    if(flatIndex!==i){flatIndex=i;flatLabel.textContent="CZW　/　FILM "+pad(i+1)}
-    flat.style.setProperty("--collection",scene.collectionProgress);
-    flat.style.setProperty("--slot",scene.selection);
-    flat.style.setProperty("--sway",reduce.matches?0:Math.sin(clock*.77));
-    if(media&&flatScreen.firstChild!==media){
-      flatScreen.replaceChildren(media);
-      if(media===v&&v.paused&&activeVideo===i)v.play().catch(()=>{});
-    }
-    stage?.renderPlates?.({
-      phase,index:i,progress:scene.p,selection:scene.selection,collectionProgress:scene.collectionProgress,
-      fanProgress:scene.fan,galleryPosition:scene.pos,time:clock,reducedMotion:reduce.matches
-    });
-  }
+  stage.render({phase,index:i,progress:scene.p,fanProgress:scene.fan,galleryPosition:scene.pos,selection:scene.selection,collectionProgress:scene.collectionProgress,time:clock,media,reducedMotion:reduce.matches});
 }
-function bindStage(){
-  if(stage||!window.ArchiveStage)return;
-  stage=ArchiveStage.init(stageBox);
-  stage.ready.then(ok=>{if(ok&&scene.home===1)stage.render({phase:"rack",index:0,selection:0,progress:0,time:clock,reducedMotion:reduce.matches});uiDirty=true;wake()});
+async function bindStage(){
+  try{
+    const {default:renderer}=await import(get("archive-model-module").href);
+    window.ArchiveStage=stage=renderer;
+    stage.init(stageBox);
+    if(!await stage.ready){handleStageFailure();return}
+    prepareSection(destination);
+    if(scene.home===1)stage.render({phase:"rack",index:0,selection:0,progress:0,time:clock,reducedMotion:reduce.matches});
+    refresh();
+  }catch(error){
+    console.warn("Archive could not start",error);
+    handleStageFailure();
+  }
 }
 function show(el,alpha,interactive){
   el.style.visibility=alpha<.002?"hidden":"visible";el.style.opacity=String(clamp(alpha));
@@ -209,12 +168,11 @@ function paintUI(){
   show(opening,scene.home,!busy&&scene.home>.99);
   opening.style.transform="translate3d(0,"+(-exit*8)+"%,0) scale("+(1+exit*.055)+")";
   if(Math.abs(lastHero-exit)>.0001){hero?.render({progress:exit,time:clock});lastHero=exit}
-  const platePull=stage?.mode==="plates";
-  const alpha=scene.phase==="film"?(platePull?ramp(scene.p,.68,.86):ramp(scene.p,.215,.315))*(1-scene.home):0;
+  get("stage-status").hidden=destination===0||!!stage?.loaded||stageUnavailable;
+  const alpha=scene.phase==="film"?ramp(scene.p,.215,.315)*(1-scene.home):0;
   const canOpen=!busy&&scene.p>.998&&!viewer.open;
   show(info,alpha,canOpen);info.style.translate=(10*(1-alpha))+"px 0";
-  const hitAlpha=platePull?alpha*ramp(scene.p,.79,.96):alpha;
-  show(hit,hitAlpha,canOpen);show(shelf,scene.rackText*(1-scene.home),(!busy||canPickFilm())&&scene.rackText>.99);
+  show(hit,alpha,canOpen);show(shelf,scene.rackText*(1-scene.home),(!busy||canPickFilm())&&scene.rackText>.99);
   const paper=ramp(scene.p,.18,.68);
   const footerAlpha=(1-paper)*sectionInk(scene.collectionProgress);
   document.body.style.setProperty("--detail-paper",paper);
@@ -236,7 +194,8 @@ function frame(now){
   const elapsed=lastFrame?Math.max(0,now-lastFrame):0;
   lastFrame=now;clock+=Math.min(elapsed,80)/1000;
 
-  if(journey){
+  const travelling=journey&&(stage?.loaded||destination===0);
+  if(travelling){
     // One delayed frame may not move a sleeve across a large part of its path.
     updateMotion(Math.min(elapsed,55));
     if(atDestination()){
@@ -248,15 +207,12 @@ function frame(now){
   }
   const needsUI=uiDirty;
   if(needsUI){paintUI();uiDirty=false}
-  // In the light renderer a settled film plays in the native video element.
-  // Frame callbacks are only needed while travelling or replacing its poster.
-  const flatFilm=mobileMedia&&scene.phase==="film"&&scene.p===1&&stage?.failed;
-  const ambient=scene.home<.999&&!flatFilm&&(!reduce.matches||activeVideo>=0);
+  const ambient=stage?.loaded&&scene.home<.999&&(!reduce.matches||activeVideo>=0);
   if(needsUI||ambient&&now-lastPaint>=1000/48){
     paintStage();lastPaint=now;
     if(scene.phase==="gallery"&&window.StillGallery)StillGallery.render({progress:scene.fan,position:scene.pos,time:clock});
   }
-  if(journey||ambient||uiDirty)wake();else lastFrame=0;
+  if(travelling||ambient||uiDirty)wake();else lastFrame=0;
 }
 function refresh(){uiDirty=true;wake()}
 
@@ -321,8 +277,7 @@ function updateMotion(elapsed){
     }else if(collectionTravel===0)rackSelection=approach(rackSelection,selected,dt/320);
   }
   const atSlot=homeTravel===0 && rackSelection===selected;
-  const openFilm=wantsFilm&&atSlot&&clearFan&&collectionTravel===0
-    && (!clearFilm || (stage?.canStartPull?.(selected) ?? true));
+  const openFilm=wantsFilm&&atSlot&&clearFan&&collectionTravel===0;
   moveSleeve(filmMotion,openFilm?1:0,dt,openFilm?filmPullMs:filmReturnMs);
   if(wantsPhotos && clearFan)photoSelection=destination-firstStill;
   const openFan=wantsPhotos&&atSlot&&filmMotion.value===0&&collectionTravel===1;
@@ -366,12 +321,13 @@ function announce(){
   const mode=view(current);
   get("announcer").textContent=mode==="hero"?"求职简历":mode==="gallery"?stills[current-firstStill]:
     mode==="rack"?(current===photoRack?"静帧阵列":"等待抽取 "+films[filmIndex(current)][0]):films[filmIndex(current)][0];
-  if(mode==="film"&&!mobileMedia)preload(filmIndex(current)+1);
-  else if(mode!=="film")releaseIncompleteClip(-1);
+  if(mode==="film")preload(filmIndex(current)+1);
 }
 function go(to,options={}){
   to=Math.min(lastStep,Math.max(0,to));
-  if(viewer.open||to===destination)return;
+  if(viewer.open)return;
+  if(stageUnavailable&&to>0){openWorkIndex(to);return}
+  if(to===destination)return;
   if(pendingPick&&to!==pendingPick.rack)clearPick();
   destination=to;
   if(view(to)==="film"){detailFocusOrigin=null;cancelPendingFocus()}
@@ -429,6 +385,36 @@ function requestNativeViewer(){
     document.documentElement.requestFullscreen().then(()=>{if(viewer.open)nativeViewer=true;else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}).catch(()=>{});
   }
 }
+// When the browser cannot run the shared 3D scene, keep the original works accessible.
+function openWorkIndex(step){
+  if(viewer.open)return;
+  const photos=step>=photoRack;
+  const works=photos?window.PortfolioStills:films.map(([title],i)=>({title,src:filmPlayers[i].shareUrl}));
+  const links=document.createElement("ol");
+  for(const work of works){
+    const item=document.createElement("li"),link=document.createElement("a");
+    link.href=work.src;link.textContent=work.title;link.target="_blank";link.rel="noopener noreferrer";
+    item.append(link);links.append(item);
+  }
+  resetWheel();
+  previousFocus=document.activeElement;
+  get("viewer-title").textContent=photos?"静帧作品":"影像作品";
+  const message=document.createElement("p");
+  message.textContent="三维片架暂时无法显示，可以直接打开作品。";
+  get("viewer-box").replaceChildren(message,links);
+  viewer.classList.add("work-index");viewer.showModal();
+  get("close-viewer").focus({preventScroll:true});
+}
+function handleStageFailure(){
+  if(stageUnavailable)return;
+  stageUnavailable=true;
+  const requested=destination;
+  resetWheel();cancelPendingFocus();selectVideo(-1);
+  current=destination=0;journey=null;homeTravel=1;
+  rackSelection=photoSelection=collectionTravel=filmMotion.value=fanMotion.value=0;
+  syncPose();refresh();
+  if(requested>0)openWorkIndex(requested);
+}
 function openViewer(kind,index){
   if(journey||viewer.open)return;
   resetWheel();
@@ -436,19 +422,16 @@ function openViewer(kind,index){
   previousFocus=document.activeElement;
   get("viewer-title").textContent=title;
   if(!photo){
-    FilmViewer.open({viewer,box:get("viewer-box"),root:stageBox,info,preview:videos[index],poster:posters[index],
+    const opened=FilmViewer.open({viewer,box:get("viewer-box"),root:stageBox,info,
       player:filmPlayers[index],title,finish:finishViewer});
+    if(!opened){openWorkIndex(filmRack(index));return}
     selectVideo(-1);requestNativeViewer();get("close-viewer").focus({preventScroll:true});return;
   }
   const origin=gallery.querySelector('button[aria-hidden="false"]')?.getBoundingClientRect();
-  const box=get("viewer-box"),preview=prepareStill(index),el=new Image();el.alt=title;el.decoding="async";
-  const full=window.PortfolioStills[index].src;
-  if(preview){
-    box.replaceChildren(preview);
-    el.onload=()=>{if(viewer.open&&box.firstChild===preview)box.replaceChildren(el)};
-  }else box.replaceChildren(el);
+  const box=get("viewer-box"),el=new Image();el.alt=title;el.decoding="async";
+  box.replaceChildren(el);
   selectVideo(-1);viewer.showModal();requestNativeViewer();
-  el.src=full;
+  el.src=window.PortfolioStills[index].src;
   if(origin&&!reduce.matches){
     const x=origin.left+origin.width/2-innerWidth/2,y=origin.top+origin.height/2-innerHeight/2;
     get("viewer-box").animate([{transform:"translate("+x+"px,"+y+"px) scale("+Math.max(.2,origin.width/innerWidth)+")",opacity:.78},{transform:"none",opacity:1}],{duration:400,easing:"cubic-bezier(.2,.73,.23,1)"});
@@ -458,6 +441,7 @@ function openViewer(kind,index){
 viewer.addEventListener("cancel",e=>{e.preventDefault();closeViewer()});
 viewer.addEventListener("close",()=>{
   window.FilmViewer?.dispose();
+  viewer.classList.remove("work-index");
   get("viewer-box").replaceChildren();nativeViewer=false;resetWheel(true);refresh();previousFocus?.focus({preventScroll:true});
 });
 document.addEventListener("fullscreenchange",()=>{if(nativeViewer&&!document.fullscreenElement)closeViewer()});
@@ -611,6 +595,7 @@ function rackWheel(g,direction,magnitude,coarse,newStroke){
   if(count||pendingPick)selectFromRack(g,direction*count);
 }
 window.addEventListener("wheel",e=>{
+  if(viewer.classList.contains("work-index"))return;
   if(e.ctrlKey||!Number.isFinite(e.deltaY)||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
   e.preventDefault();cancelPendingFocus();
   const time=e.timeStamp>0?e.timeStamp:performance.now();
@@ -789,16 +774,8 @@ document.addEventListener("visibilitychange",()=>{lastFrame=0;if(document.hidden
 window.addEventListener("blur",()=>{touch=null;resetWheel(true)});
 window.addEventListener("resize",refresh);reduce.addEventListener("change",refresh);
 touchDevice.addEventListener("change",()=>{chrome();refresh()});
-window.addEventListener("archive-stage-ready",bindStage);
-if(!mobileMedia){films.forEach((_,i)=>loadPoster(i));preload(0)}
-if(mobileMedia&&!navigator.connection?.saveData&&!location.hash){
-  window.addEventListener("load",()=>{
-    if(destination!==0||document.hidden)return;
-    // Warm only the backdrop immediately ahead, after the résumé has loaded.
-    const backdrop=new Image();backdrop.decoding="async";backdrop.fetchPriority="low";
-    backdrop.src="media/rack.webp";
-  },{once:true});
-}
+window.addEventListener("archive-stage-unavailable",handleStageFailure);
+window.addEventListener("archive-stage-restored",()=>{stageUnavailable=false;refresh()});
 if(window.HeroArt)hero=HeroArt.init(get("hero-art"));
 if(window.StillGallery)StillGallery.init(gallery,i=>openViewer("still",i));
 if(["#extraction","#films","#stills"].includes(location.hash)){

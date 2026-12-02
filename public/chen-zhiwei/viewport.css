@@ -1,68 +1,12 @@
 /* The archive is framed in the available screen. Film and photo frames keep
    their physical aspect ratios when the surrounding canvas changes shape. */
 #experience {
-  width:100%; height:100vh; height:100dvh; aspect-ratio:auto; container-type:size;
   --film-x:29.75%; --film-y:53%; --film-width:min(51.69cqw,91.89cqh);
   --hero-rail-height:100cqh;
-  --rail-unit:max(1cqw,1.777778cqh);
-  --rail-x:calc((100cqw - 100*var(--rail-unit))*.414);
-  --rail-y:calc((100cqh - 56.25*var(--rail-unit))*.5);
 }
 #film-hit {
   left:var(--film-x); top:var(--film-y); width:var(--film-width); height:auto;
   aspect-ratio:5/3.7; transform:translate(-50%,-50%);
-}
-.flat-file {left:var(--film-x);top:var(--film-y);width:var(--film-width)}
-.flat-stage .flat-file {border:0;padding:0}
-.flat-case-shell {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.flat-stage .flat-file>span {top:8.8%;left:8.2%;color:#36382e;font:600 clamp(8px,calc(var(--film-width)*.031),24px)/1 Arial,sans-serif}
-.flat-file .flat-screen {position:absolute;left:8.2%;top:17.5%;width:87.6%;height:66.62%}
-.flat-slot-patch,.flat-slot-seated,.flat-slot-surface {
-  position:absolute;pointer-events:none;background-position:center;background-size:100% 100%;background-repeat:no-repeat;
-}
-.flat-slot-patch,.flat-slot-seated {z-index:1}
-.flat-slot-seated {z-index:2}
-.flat-film-assembly {position:absolute;inset:0;pointer-events:none}
-.flat-stage[data-slot-registered] .flat-file {
-  left:0;top:0;opacity:1;transform-origin:0 0;will-change:transform;
-}
-.flat-stage[data-slot-registered] .flat-file>span {opacity:var(--exposed-label,0)}
-.flat-stage[data-slot-registered] .flat-screen {opacity:var(--exposed-media,0)}
-.flat-slot-surface {left:0;top:0;transform-origin:0 0;will-change:transform}
-.flat-slot-top {background-color:#eee9df}
-.flat-slot-spine {background-color:#d6d0bf}
-.flat-film-assembly[data-angle-photo] .flat-slot-surface {background-color:transparent}
-.flat-film-assembly[hidden],.flat-slot-surface[hidden],.flat-slot-seated[hidden],.flat-slot-patch[hidden] {display:none}
-.flat-shelf {
-  inset:auto;left:var(--rail-x);top:var(--rail-y);
-  width:calc(100*var(--rail-unit));height:calc(56.25*var(--rail-unit));
-}
-@media (prefers-reduced-motion:no-preference) {
-  .flat-stage[data-mobile-media] .flat-shelf {
-    --film-aisle:calc((1 - var(--collection))*(1 - var(--fp)));
-    transform:translate3d(calc((var(--sway)*.46 + (var(--slot) - 2)*.15)*var(--film-aisle)*var(--rail-unit)),
-      calc(var(--fp)*49% + var(--sway)*.18*var(--film-aisle)*var(--rail-unit)),0)
-      scale(calc(1 + var(--film-aisle)*.02 + var(--fp)*.26));
-  }
-}
-.flat-stage {
-  --aisle-cut:calc((var(--collection)*137 - 23)*var(--rail-unit) - var(--aisle-x));
-  --aisle-x:calc((var(--collection) - 1)*11.854*var(--rail-unit));
-  --aisle-y:calc(((1 - var(--collection))*2.467 + var(--sway)*.34*var(--collection)*(1 - var(--rack-track))
-    + var(--rack-camera)*56.25)*var(--rail-unit));
-}
-.flat-shelf::before {
-  width:calc(125*var(--rail-unit));left:calc(-12.5*var(--rail-unit));top:calc(-7.03125*var(--rail-unit));
-  transform:translate3d(calc(var(--collection)*11.854*var(--rail-unit)),calc(var(--collection)*-2.467*var(--rail-unit)),0);
-}
-.flat-shelf::after {
-  width:calc(125*var(--rail-unit));left:calc(-12.5*var(--rail-unit));top:calc(-56.469*var(--rail-unit));
-  mask-image:linear-gradient(90deg,#000 calc(var(--aisle-cut) + 12.5*var(--rail-unit)),transparent calc(var(--aisle-cut) + 27.5*var(--rail-unit)));
-}
-.flat-stage::after {
-  width:calc(52.3125*var(--rail-unit));left:calc(var(--rail-x) + 4.5625*var(--rail-unit));top:calc(var(--rail-y) + 16.344*var(--rail-unit));
-  transform:translate3d(var(--aisle-x),calc(var(--aisle-y) - var(--rack-lift)*40.32*var(--rail-unit)),0);
-  mask-image:linear-gradient(90deg,#000 calc(var(--aisle-cut) - 4.5625*var(--rail-unit)),transparent calc(var(--aisle-cut) + 10.4375*var(--rail-unit)));
 }
 .mast {left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right))}
 #viewer .viewer-bar {top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);left:env(safe-area-inset-left,0px)}
@@ -158,8 +102,6 @@
   .gallery-caption>div {padding:6px 10px}
   .gallery-caption #view-still {min-height:42px;padding:7px 11px;gap:7px}
   .expand-glyph {width:10px;height:10px;border-width:1px}
-  .flat-file {border-width:clamp(3px,.65cqw,8px);padding:4% 2.3% 2.3%}
-  .flat-file>span {font-size:clamp(6px,1.65cqw,12px)}
 }
 @media (max-aspect-ratio:11/10) and (max-height:680px) {
   #experience {--cv-y:clamp(80px,23cqh,154px);--film-y:30%;--film-width:min(84cqw,49cqh)}

@@ -1,12 +1,10 @@
-window.PortfolioMobileLite=navigator.connection?.saveData===true ||
-  (matchMedia('(pointer: coarse)').matches && Math.min(screen.width,screen.height)<=850);
 window.PortfolioStills = Object.freeze([
-  {title:'纯色建筑外观',src:'media/p2.jpg',preview:'media/mobile/p2.webp'},
-  {title:'酒柜2',src:'media/p1.jpg',preview:'media/mobile/p1.webp'},
-  {title:'蓝调窗景',src:'media/p3.jpg',preview:'media/mobile/p3.webp'},
-  {title:'雪山银狐石材',src:'media/p4.jpg',preview:'media/mobile/p4.webp'},
-  {title:'白色建筑立面',src:'media/p5.jpg',preview:'media/mobile/p5.webp'},
-  {title:'阿玛尼灰岛台',src:'media/p6.jpg',preview:'media/mobile/p6.webp'}
+  {title:'纯色建筑外观',src:'media/p2.jpg'},
+  {title:'酒柜2',src:'media/p1.jpg'},
+  {title:'蓝调窗景',src:'media/p3.jpg'},
+  {title:'雪山银狐石材',src:'media/p4.jpg'},
+  {title:'白色建筑立面',src:'media/p5.jpg'},
+  {title:'阿玛尼灰岛台',src:'media/p6.jpg'}
 ].map(Object.freeze));
 
 window.PortfolioFanLayout=(()=>{
@@ -69,5 +67,13 @@ function openingArc(spread,shape){
  const rise=(.007+.033*reach)*4*amount*(1-amount);
  return {amount,rise};
 }
-return Object.freeze({depthRank,switchingShape,timings,openingArc});
+function sleeveWidth(width,height){
+ return Math.min(width*(width/height<=1.1?.76:.391),height*.75);
+}
+function viewportShape(index,active,exchange,widthFraction,aspect){
+ const shape=switchingShape(index,active,exchange,widthFraction);
+ if(aspect<=1.1)shape.y=.419+(shape.y-.419)*Math.min(1,aspect/.95);
+ return shape;
+}
+return Object.freeze({depthRank,timings,openingArc,sleeveWidth,viewportShape});
 })();
