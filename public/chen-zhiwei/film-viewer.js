@@ -167,11 +167,23 @@
     const {surface,frame,password}=playerSurface(player,title);
     const playerTools=document.createElement('div');playerTools.className='fv-tools';
     if(frame){
-      const hint=document.createElement('span');hint.className='fv-hint';
-      hint.textContent='可在播放器内点击播放'+(password?' · 观看密码 '+password:'');
+      if(password){
+        const copy=document.createElement('button');copy.type='button';copy.className='fv-hint';
+        copy.textContent='复制观看密码 '+password;
+        copy.setAttribute('aria-live','polite');
+        copy.addEventListener('click',async()=>{
+          try{
+            await navigator.clipboard.writeText(password);
+            copy.textContent='已复制观看密码 '+password;
+          }catch{
+            copy.textContent='请手动输入观看密码 '+password;
+          }
+        });
+        playerTools.append(copy);
+      }
       const keys=document.createElement('span');keys.id='fv-player-keys';keys.className='sr';
       keys.textContent='按 Tab 移出播放器后，可按 Esc 返回作品。也可以选择右上角的关闭按钮。';
-      playerTools.append(hint,keys);
+      playerTools.append(keys);
     }
     playerTools.append(originalLink(player.shareUrl,title,true));
     viewer.querySelector('.viewer-bar').insertBefore(playerTools,viewer.querySelector('#close-viewer'));

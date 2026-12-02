@@ -13,11 +13,11 @@ const films=[
 // Use only the embed URL supplied by the official sharing panel for this work.
 // A work without an embeddable player opens its original password-bearing page.
 const filmPlayers=[
-  {shareUrl:"https://www.xinpianchang.com/a13890944?from=private_pwd&pwd=gg61",embedUrl:null},
-  {shareUrl:"https://www.xinpianchang.com/a13890948?from=private_pwd&pwd=mgbx",embedUrl:null},
-  {shareUrl:"https://www.xinpianchang.com/a13890953?from=private_pwd&pwd=409i",embedUrl:null},
-  {shareUrl:"https://www.xinpianchang.com/a13890956?from=private_pwd&pwd=fmy7",embedUrl:null},
-  {shareUrl:"https://www.xinpianchang.com/a13890957?from=private_pwd&pwd=un18",embedUrl:null}
+  {shareUrl:"https://www.xinpianchang.com/a13890944?from=private_pwd&pwd=gg61",embedUrl:"https://player.xinpianchang.com/?aid=13890944&mid=dkzZQKWVVkrQvNVe"},
+  {shareUrl:"https://www.xinpianchang.com/a13890948?from=private_pwd&pwd=mgbx",embedUrl:"https://player.xinpianchang.com/?aid=13890948&mid=Mk6B4x0pp1L49LAP"},
+  {shareUrl:"https://www.xinpianchang.com/a13890953?from=private_pwd&pwd=409i",embedUrl:"https://player.xinpianchang.com/?aid=13890953&mid=NK0mw6nbbWDwW1na"},
+  {shareUrl:"https://www.xinpianchang.com/a13890956?from=private_pwd&pwd=fmy7",embedUrl:"https://player.xinpianchang.com/?aid=13890956&mid=bKG8QdRPPpPwRJMy"},
+  {shareUrl:"https://www.xinpianchang.com/a13890957?from=private_pwd&pwd=un18",embedUrl:"https://player.xinpianchang.com/?aid=13890957&mid=DaLZwPL11BMwnrjY"}
 ];
 const stills=window.PortfolioStills.map(still=>still.title);
 const pad=n=>String(n).padStart(2,"0");
