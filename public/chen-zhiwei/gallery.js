@@ -1,7 +1,8 @@
 (() => {
   'use strict';
 
-  const base = new URL('.', document.currentScript.src);
+  const scriptUrl = new URL(document.currentScript.src);
+  const base = new URL('.', scriptUrl);
   const catalog = window.PortfolioStills;
   const labels = catalog.map(item=>item.title);
   const count = labels.length;
@@ -20,11 +21,16 @@
   let decodingFallbackPhotos=false;
 
   function loadStyle() {
-    const url = new URL('gallery.css', base).href;
-    if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href === url)) return;
+    const url = new URL('gallery.css', base);
+    const present = [...document.querySelectorAll('link[rel~="stylesheet"][href]')].some(link => {
+      const loaded = new URL(link.href);
+      return loaded.origin === url.origin && loaded.pathname === url.pathname;
+    });
+    if (present) return;
+    if (scriptUrl.searchParams.has('v')) url.searchParams.set('v', scriptUrl.searchParams.get('v'));
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';
-    stylesheet.href = url;
+    stylesheet.href = url.href;
     document.head.append(stylesheet);
   }
 
