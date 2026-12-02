@@ -143,6 +143,7 @@
     if(player.embedUrl){
       const frame=document.createElement('iframe');
       frame.className='fv-embed';frame.title=title+' · 新片场播放器';
+      frame.setAttribute('aria-describedby','fv-player-keys');
       frame.allow='autoplay; fullscreen; picture-in-picture; encrypted-media';frame.allowFullscreen=true;
       frame.referrerPolicy='strict-origin-when-cross-origin';frame.src=player.embedUrl;
       surface.append(frame);
@@ -167,7 +168,10 @@
     const playerTools=document.createElement('div');playerTools.className='fv-tools';
     if(frame){
       const hint=document.createElement('span');hint.className='fv-hint';
-      hint.textContent='可在播放器内点击播放'+(password?' · 观看密码 '+password:'');playerTools.append(hint);
+      hint.textContent='可在播放器内点击播放'+(password?' · 观看密码 '+password:'');
+      const keys=document.createElement('span');keys.id='fv-player-keys';keys.className='sr';
+      keys.textContent='按 Tab 移出播放器后，可按 Esc 返回作品。也可以选择右上角的关闭按钮。';
+      playerTools.append(hint,keys);
     }
     playerTools.append(originalLink(player.shareUrl,title,true));
     viewer.querySelector('.viewer-bar').insertBefore(playerTools,viewer.querySelector('#close-viewer'));
