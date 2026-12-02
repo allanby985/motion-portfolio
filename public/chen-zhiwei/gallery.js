@@ -56,11 +56,21 @@
     return { button, photo: button.querySelector('.sg-photo') };
   }
 
+  function sleeveWidth(width,height) {
+    return Math.min(width*(width/height<=1.1?.76:.391),height*.75);
+  }
+
+  function viewportShape(index,active,exchange,widthFraction,aspect) {
+    const shape=switchingShape(index,active,exchange,widthFraction);
+    if(aspect<=1.1)shape.y=.419+(shape.y-.419)*Math.min(1,aspect/.95);
+    return shape;
+  }
+
   function measure() {
     const width = mount.clientWidth;
     const height = mount.clientHeight;
     if (width < 1 || height < 1) return;
-    const cardWidth = Math.min(width * .391, height * .75);
+    const cardWidth = sleeveWidth(width,height);
     const cardHeight = cardWidth * .6875;
     size = { width, height, cardWidth, cardHeight };
     stage.style.setProperty('--sg-case-w', cardWidth + 'px');
@@ -100,8 +110,10 @@
     const top=[.515234,.545067,.565877,.563482,.560934,.564459][rank];
     const x=.322070-rank*.0407826;
     const y=top+(.364223-.7168)*lift+.514681*track+shelfSway*.0060444*(1-track);
+    const rackWidth=Math.max(width,height*16/9),rackHeight=rackWidth*9/16;
+    const rackX=(width-rackWidth)*.414,rackY=(height-rackHeight)*.5;
     const start=[[0,0],[.197619,-.190359],[.197619,.286915],[0,.477274]]
-      .map(([dx,dy])=>({x:(x+dx)*width,y:(y+dy)*height}));
+      .map(([dx,dy])=>({x:rackX+(x+dx)*rackWidth,y:rackY+(y+dy)*rackHeight}));
     const arc=openingArc(spread,shape),cos=Math.cos(-shape.roll*arc.amount),sin=Math.sin(-shape.roll*arc.amount);
     return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx,dy],j)=>{
       const px=width*.5+dx*w/2-rank*w*.007,py=height*.419+dy*h/2-rank*h*.006;
@@ -153,7 +165,7 @@
       flatStage.style.setProperty('--rack-camera',.364223*rise+.514681*timing.track);
     }
     for(let i=0;i<count;i++){
-      const shape=switchingShape(i,timing.fanIndex,timing.exchange,w/width);
+      const shape=viewportShape(i,timing.fanIndex,timing.exchange,w/width,width/height);
       const quad=solid?origins[i].quad.map(q=>({x:q.x*width,y:q.y*height})):fallbackQuad(p,i,w,h,timing,shape);
       const matrix=projectQuad(quad,w,h);
       const {button,photo}=cases[i];
@@ -195,7 +207,7 @@
     if (stage) draw();
   }
 
-  window.StillGallery = { init, render };
+  window.StillGallery = { init, render, sleeveWidth, viewportShape };
 })();
 
 

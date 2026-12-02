@@ -5,8 +5,8 @@
 <meta name="description" content="陈志威的产品动画与建筑表现作品集，收录五部影片与六幅静帧。">
 <title>陈志威 · 产品动画作品集</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23222921'/%3E%3Cpath fill='none' stroke='%23f1efe4' stroke-width='6' d='M37 17a17 17 0 1 0 3 26M31 24h18L34 40h17'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css"><link rel="stylesheet" href="hero-art.css"><link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="film-viewer.css">
-<script src="stills.js"></script><script src="hero-art.js" defer></script><script src="gallery.js" defer></script><script type="module" src="stage.js"></script><script src="film-viewer.js" defer></script><script src="app.js" defer></script>
+<link rel="stylesheet" href="site.css?v=f5e0f8edf4"><link rel="stylesheet" href="hero-art.css?v=7664053c05"><link rel="stylesheet" href="gallery.css?v=ec25176567"><link rel="stylesheet" href="film-viewer.css?v=7b2a742af0"><link rel="stylesheet" href="viewport.css?v=7b97b2701e">
+<script src="stills.js?v=b44272ad63"></script><script src="hero-art.js?v=d0c39f7567" defer></script><script src="gallery.js?v=67de6d7faa" defer></script><script type="module" src="stage.js?v=dd04d1dadd"></script><script src="film-viewer.js?v=08ec026d16" defer></script><script src="app.js?v=e12491c6f5" defer></script>
 </head>
 <body>
 <main id="experience" aria-label="陈志威的个人作品集" data-view="hero">
@@ -34,13 +34,13 @@
   <h2 id="rack-title">影像作品</h2><div class="rack-meta"><span id="rack-name">光伏清洗机器人</span><span id="rack-count">01 / 05</span></div>
   <div id="pull"><button type="button" id="extract-record">抽出唱片</button><span id="rack-gesture">上滚返回简历</span></div>
 </section>
-<button id="film-hit" aria-label="点击唱片，播放完整影片"></button>
+<button id="film-hit" aria-label="在唱片内播放影片，需提取码"><span class="case-player-label" aria-hidden="true">唱片内播放 · 需提取码</span></button>
 <section id="film-info" aria-label="影片资料">
   <div class="sheet-id"><span id="file-number"></span><span>MOTION PICTURES</span></div>
   <h2 id="film-title"></h2><p class="film-en" id="film-en"></p>
   <dl class="film-facts"><div><dt>影片类别</dt><dd id="film-type"></dd></div><div><dt>完整时长</dt><dd id="film-length"></dd></div><div><dt>原片尺寸</dt><dd id="film-size"></dd></div></dl>
   <div class="film-note"><h3>画面节选</h3><p id="film-note"></p></div>
-  <div class="film-actions"><button id="play"><i class="play-glyph" aria-hidden="true"></i> 播放完整影片</button><button id="replay" class="text-button">放回阵列</button></div>
+  <div class="film-actions"><a id="play" target="_blank" rel="noopener noreferrer" title="在新片场打开完整影片（新窗口）"><i class="play-glyph" aria-hidden="true"></i> 免输密码播放完整影片</a><button id="replay" class="text-button">放回阵列</button></div>
 </section>
 <section id="gallery" aria-label="静帧唱片"></section>
 <div class="gallery-caption" id="gallery-caption"><div><div class="eyebrow">SELECTED STILLS</div><h2 id="still-name">纯色建筑外观</h2></div><button id="view-still" class="text-button">全屏看图 <i class="expand-glyph" aria-hidden="true"></i></button></div>

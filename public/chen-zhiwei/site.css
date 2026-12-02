@@ -68,6 +68,9 @@ nav button:hover,nav button[aria-current="true"] {border-bottom-color:#464d40;co
 .film-actions {display:flex;gap:1.43cqw;align-items:center;margin-top:auto}
 .film-actions #play {display:flex;align-items:center;justify-content:flex-start;gap:.7cqw;background:#22281e;color:#f8f8ed;min-width:68%;padding:.89cqw 1.05cqw;font-size:.99cqw;font-weight:550}
 .film-actions #play:hover {background:#424a39}
+.film-actions #play {text-decoration:none}
+.film-actions #play:focus-visible {outline:2px solid #796534;outline-offset:4px}
+.case-player-label {position:absolute;right:6%;bottom:3%;padding:3px 7px;color:#30352d;background:#eeece2ed;border:1px solid #afa98d;white-space:nowrap;font-size:clamp(10px,.72cqw,14px);pointer-events:none}
 .play-glyph {width:0;height:0;border-top:.28cqw solid transparent;border-bottom:.28cqw solid transparent;border-left:.44cqw solid currentColor}
 .text-button {font-size:.85cqw;display:inline-flex;align-items:center;gap:.57cqw;border-bottom:.055cqw solid var(--line);padding:.4cqw 0}
 .text-button:hover {border-bottom-color:var(--ink)}

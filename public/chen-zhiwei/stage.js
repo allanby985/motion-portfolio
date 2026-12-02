@@ -403,7 +403,7 @@ function buildPhotoCases(){
  }
 }
 const lanePitch=.58, safeShelfTop=4.40;
-const {depthRank,switchingShape,timings,openingArc}=window.PortfolioFanLayout;
+const {depthRank,timings,openingArc}=window.PortfolioFanLayout;
 const parkingLabels=stills.map((_,i)=>i).sort((a,b)=>depthRank(a,0)-depthRank(b,0));
 function galleryLiftHeight(focus,time){
  let lowest=Infinity;
@@ -412,7 +412,7 @@ function galleryLiftHeight(focus,time){
 }
 function posePhotoCases(focus,time,aim,right,vup,direction,span,aspect,motion,liftHeight){
  const {active,fanIndex,lift,turn,spread,exchange:f}=motion;
- const cw=Math.min(.391*span*aspect,.75*span),ch=cw*.6875,widthFraction=cw/(span*aspect);
+ const cw=window.StillGallery.sleeveWidth(span*aspect,span),ch=cw*.6875,widthFraction=cw/(span*aspect);
  const baseline=galleryRows.map(row=>{
    const [x,y,z]=locateCell(galleryAnchor+row,galleryLane,focus,time);
    return V(x,y+1.85+liftHeight*lift,z);
@@ -426,7 +426,7 @@ function posePhotoCases(focus,time,aim,right,vup,direction,span,aspect,motion,li
  for(let i=0;i<photoCases.length;i++){
    const {g,detail,pic}=photoCases[i],rank=depthRank(i,active);
    const local=baseline[rank].clone().sub(mean).lerp(V(-.035*rank,.023*rank,(2.5-rank)*lanePitch),turn);
-   const shape=switchingShape(i,fanIndex,f,widthFraction),arc=openingArc(spread,shape);
+   const shape=window.StillGallery.viewportShape(i,fanIndex,f,widthFraction,aspect),arc=openingArc(spread,shape);
    // All six sleeves open in the same moving plane. Roll cannot pitch a corner
    // into a neighbor when the last part of the turn overlaps the first fan motion.
    const target=V((shape.x-.5)*span*aspect,(.419-shape.y)*span,(2.5-shape.rank)*lanePitch);
@@ -549,11 +549,16 @@ function updateCover(media){
  }
  return false;
 }
+let detailFrame={x:.2975,y:.53,width:.5169};
 function size(){
  const nw=root.clientWidth,nh=root.clientHeight;
  if(!nw||!nh)return false;
  if(w!==nw||h!==nh){
   w=nw;h=nh;
+  // The button is also the responsive position of the physical 5 × 3.7 cover.
+  const viewport=root.getBoundingClientRect(),frame=document.getElementById('film-hit').getBoundingClientRect();
+  if(frame.width>0)detailFrame={x:(frame.x-viewport.x+frame.width/2)/w,
+    y:(frame.y-viewport.y+frame.height/2)/h,width:frame.width/w};
   const budget=Math.sqrt((softwareRaster?116000:1700000)/(w*h));renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45,budget));
   renderer.setSize(w,h,false);const pixel=renderer.getPixelRatio();if(target){target.setSize(Math.round(w*pixel),Math.round(h*pixel));grade.uniforms.resolution.value.set(target.width,target.height);}lastKey='';
  }return true;
@@ -584,9 +589,9 @@ function render(state={}){
  lastKey=key;videoTime=ftime;
  const aspect=w/h;
  const orbit=interval(p,.145,1),lift=3.96*interval(p,.025,.56);
- const span0=Math.max(7.33,8.5/aspect);
- // The final rectangle is a true face-on orthographic front view at 16:9.
- const span1=Math.max(3.7/.68,6.26/aspect),span=mix(span0,span1,orbit);
+ const stacked=aspect<=1.1;
+ const span0=Math.max(7.33,(stacked?5.1:8.5)/aspect);
+ const span1=5/(detailFrame.width*aspect),span=mix(span0,span1,orbit);
  // The chosen case stays in its own physical slot. The supporting shelf and
  // adjacent files settle below the detail camera while it faces the cover.
  const clearDesk=interval(p,.38,.94),shelfY=-8.4*clearDesk;
@@ -612,7 +617,8 @@ function render(state={}){
  screenGroup.visible=index!==hiddenFilm;
  screenGroup.position.set(0,base+lift,anchorRow*cellPitch);
  const aim=V(focusLane*cellWidth,mix(focusBase,base,orbit)+1.85+lift*orbit,mix(focus,anchorRow,orbit)*cellPitch);
- const ratioX=mix(mix(.414,.407,collection),.2975,orbit),ratioY=mix(mix(.467,.651,collection),.53,orbit);
+ const rackX=stacked?.49:mix(.414,.407,collection),rackY=stacked?mix(.36,.42,collection):mix(.467,.651,collection);
+ const ratioX=mix(rackX,detailFrame.x,orbit),ratioY=mix(rackY,detailFrame.y,orbit);
  aim.addScaledVector(right,(.5-ratioX)*span*aspect);
  aim.addScaledVector(vup,(ratioY-.5)*span);
  const fanMotion=timings(rawFan,gallery?galleryPosition:0),liftHeight=galleryLiftHeight(focus,t);

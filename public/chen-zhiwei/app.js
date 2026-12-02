@@ -25,6 +25,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const ramp=(x,a,b)=>smooth((x-a)/(b-a));
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+const touchDevice=matchMedia("(pointer: coarse)");
 const filmRack=i=>1+2*i;
 const photoRack=1+2*films.length, firstStill=photoRack+1, lastStep=photoRack+stills.length;
 const filmIndex=step=>Math.min(films.length-1,Math.max(0,Math.floor((step-1)/2)));
@@ -128,7 +129,7 @@ function canPickFilm(){
 }
 function labels(){
   const slot=canPickFilm()?filmIndex(destination):scene.index;
-  const key=scene.collection+scene.index+"/"+slot;
+  const key=scene.collection+scene.index+"/"+slot+"/"+touchDevice.matches;
   if(key!==filmKey){
     filmKey=key;const f=films[scene.index],isPhoto=scene.collection==="photo";
     shelf.setAttribute("aria-label",isPhoto?"静帧档案":"影像档案");
@@ -137,12 +138,16 @@ function labels(){
     if(get("rack-title"))get("rack-title").textContent=isPhoto?"静帧作品":"影像作品";
     if(get("rack-section"))get("rack-section").textContent=isPhoto?"STILL IMAGES   /   静帧档案":"MOTION PICTURES   /   影像档案";
     get("rack-name").textContent=isPhoto?stills[0]:films[slot][0];get("rack-count").textContent=isPhoto?"01 / 06":pad(slot+1)+" / 05";
-    get("rack-gesture").textContent=isPhoto?"下滚展开静帧 · 上滚返回影像":
-      slot===0?"上滚返回简历":slot===films.length-1?"下滚进入静帧":"";
+    const forward=touchDevice.matches?"上滑":"下滚",back=touchDevice.matches?"下滑":"上滚";
+    get("rack-gesture").textContent=isPhoto?forward+"展开静帧 · "+back+"返回影像":
+      slot===0?back+"返回简历":slot===films.length-1?forward+"进入静帧":"";
     const action=get("extract-record");
     action.textContent=isPhoto?"展开静帧":"抽出唱片";
     action.setAttribute("aria-label",isPhoto?"展开静帧作品":"抽出《"+films[slot][0]+"》");
-    hit.setAttribute("aria-label","全屏播放《"+f[0]+"》");
+    const watch=get("play");
+    watch.href=filmPlayers[scene.index].shareUrl;
+    watch.setAttribute("aria-label","在新窗口免输密码播放《"+f[0]+"》");
+    hit.setAttribute("aria-label","在唱片内播放《"+f[0]+"》，需提取码");
   }
   const i=Math.round(scene.pos);if(i!==photoKey){photoKey=i;get("still-name").textContent=stills[i]}
 }
@@ -202,7 +207,7 @@ let chromeKey="";
 function chrome(){
   const crossing=(destination>=photoRack)!==(scene.collection==="photo");
   const step=crossing?(scene.collection==="photo"?photoRack:filmRack(scene.index)):destination;
-  const key=step+"/"+destination+"/"+!!journey;
+  const key=step+"/"+destination+"/"+!!journey+"/"+touchDevice.matches;
   if(key===chromeKey)return;
   chromeKey=key;
   const mode=view(step),photos=step>=photoRack,idx=photos?Math.max(0,step-firstStill):filmIndex(step);
@@ -210,8 +215,10 @@ function chrome(){
   get("counter").textContent=step===0?"CV":pad(idx+1);get("counter-total").textContent=step===0?"":photos?"/ 06":"/ 05";
   const count=step===0?0:photos?stills.length:films.length;
   get("steps").replaceChildren(...Array.from({length:count},(_,k)=>{const a=document.createElement("i");if(k===idx)a.className="on";return a}));
-  const hint=mode==="hero"?"向下滚动 · 进入影像阵列":mode==="rack"?(photos?"向下滚动 · 抽取静帧唱片":"滚轮换片 · 停 0.7 秒自动抽片"):mode==="film"?"快滚放回当前唱片":step===lastStep?"向上切换图片 · 快滚收起":"轻滚切换图片 · 快滚收起";
-  get("hint").textContent=hint;
+  const hints=touchDevice.matches
+    ? {hero:"上滑进入影像",rack:photos?"上滑展开静帧":"上下滑动换片 · 停 0.7 秒自动抽片",film:"轻滑浏览 · 快滑放回唱片",gallery:step===lastStep?"下滑看上一张 · 快滑收起":"上下滑动换图 · 快滑收起"}
+    : {hero:"向下滚动 · 进入影像阵列",rack:photos?"向下滚动 · 抽取静帧唱片":"滚轮换片 · 停 0.7 秒自动抽片",film:"快滚放回当前唱片",gallery:step===lastStep?"向上切换图片 · 快滚收起":"轻滚切换图片 · 快滚收起"};
+  get("hint").textContent=hints[mode];
   main.querySelectorAll("nav [data-go]").forEach(b=>b.setAttribute("aria-current",String(Number(b.dataset.go)===(mode==="hero"?0:photos?7:1))));
   get("prev").disabled=step===0;get("next").disabled=step===lastStep;
 }
@@ -389,7 +396,7 @@ viewer.addEventListener("close",()=>{
   get("viewer-box").replaceChildren();nativeViewer=false;resetWheel(true);refresh();previousFocus?.focus({preventScroll:true});
 });
 document.addEventListener("fullscreenchange",()=>{if(nativeViewer&&!document.fullscreenElement)closeViewer()});
-get("close-viewer").onclick=closeViewer;get("play").onclick=hit.onclick=()=>openViewer("film",scene.index);
+get("close-viewer").onclick=closeViewer;hit.onclick=()=>openViewer("film",scene.index);
 get("view-still").onclick=()=>openViewer("still",Math.round(scene.pos));
 get("replay").onclick=()=>{
   const slot=filmIndex(destination);
@@ -427,14 +434,14 @@ main.addEventListener("click",e=>{
     stage?.hitSelectedFilm?.(e.clientX,e.clientY,filmIndex(destination)))pullRecord();
 });
 const wheelQuietMs=190,autoPullMs=700;
-let wheelGesture=null,pendingPick=null;
+let wheelGesture=null,pendingPick=null,touch=null;
 function clearPick(){
   clearTimeout(pendingPick?.timer);
   pendingPick=null;
 }
 function pullWhenSettled(){
   const pick=pendingPick;
-  if(!pick||viewer.open||document.hidden||destination!==pick.rack)return;
+  if(!pick||touch||viewer.open||document.hidden||destination!==pick.rack)return;
   if(journey||current!==pick.rack)return;
   const remaining=pick.deadline-performance.now();
   if(remaining>0){
@@ -481,8 +488,11 @@ function wheelOrigin(){
 function applySingle(g){
   if(g!==wheelGesture||g.place==="index"||g.consumed||g.distance<18)return;
   g.consumed=true;
+  navigateSingle(g);
+}
+function navigateSingle(g){
   if(g.place==="viewer"||viewer.open)return;
-  if(g.place==="home"){go(g.direction>0?1:0);return}
+  if(g.place==="home"){if(g.direction>0)selectFilm(0);else go(0);return}
   if(g.place==="photoRack"){go(firstStill,{canCancel:true});return}
   if(journey&&g.place==="film")go(filmRack(g.slot));
   else if(journey&&g.place==="fan"&&fanMotion.value<1)go(photoRack);
@@ -503,7 +513,7 @@ function applyBurst(g){
   clearTimeout(g.timer);
   g.fast=true;g.consumed=true;
   if(g.place==="viewer")closeViewer();
-  else if(g.place==="home")go(g.direction>0?1:0);
+  else if(g.place==="home"){if(g.direction>0)selectFilm(0);else go(0)}
   else if(g.place==="film")go(filmRack(g.slot));
   else if(g.place==="fan")go(photoRack);
   else if(g.place==="photoRack")go(firstStill,{canCancel:true});
@@ -547,7 +557,7 @@ window.addEventListener("wheel",e=>{
   const reversed=g&&direction!==g.direction;
   // Trackpads can report a one-pixel rebound at the end of a fling.
   // Keep the original gesture until consecutive reverse packets form a stroke.
-  const atEntrance=g?.place==="boundary"||g?.place==="photoRack";
+  const atEntrance=g?.place==="boundary"||g?.place==="photoRack"||g?.place==="home"&&!!pendingPick;
   if(reversed&&silence<=wheelQuietMs&&(g.consumed&&atEntrance||g.place==="index"&&pendingPick)){
     magnitude+=g.reverseCredit||0;
     if(magnitude<18){
@@ -591,7 +601,9 @@ window.addEventListener("wheel",e=>{
   const pickingAfterReturn=g?.place==="photoRack"&&g.consumed&&pendingPick&&
     (e.deltaMode!==0||g.previous===g.returnTick&&
       (regularTick||g.returnTick>=78&&(smallerTick||detent&&silence>=24)));
-  if(!g||silence>(tail?520:wheelQuietMs)||boundaryTurn||pickingAfterReturn||g.consumed&&(risingPulse||renewed||resumedTick)||
+  const pickingAfterHome=g?.place==="home"&&g.consumed&&pendingPick&&!reversed&&
+    (e.deltaMode!==0||g.entryTick>=78&&g.previous===g.entryTick&&regularTick&&silence>=24);
+  if(!g||silence>(tail?520:wheelQuietMs)||boundaryTurn||pickingAfterReturn||pickingAfterHome||g.consumed&&(risingPulse||renewed||resumedTick)||
      (viewer.open&&g.place!=="viewer")){
     if(g){clearTimeout(g.timer);if(!reversed)applySingle(g)}
     g={...wheelOrigin(),time,direction,distance:0,notches:0,previous:0,credit:0,peak:0,flat:0,interval:0,discreteRun:0,pulseMoved:false,consumed:false,fast:false,timer:0};
@@ -602,8 +614,8 @@ window.addEventListener("wheel",e=>{
   if(g.previous)g.interval=g.interval?g.interval*.72+silence*.28:silence;
   g.time=time;g.direction=direction;
   if(g.consumed){
-    // Momentum from the still rack postpones extraction, but cannot skip film 05.
-    if(g.place==="photoRack"&&pendingPick)selectFilm(films.length-1);
+    // The tail of an entry gesture postpones extraction without advancing the slot.
+    if(pendingPick&&(g.place==="photoRack"||g.place==="home"))selectFilm(filmIndex(pendingPick.rack));
     g.peak=Math.max(g.peak,magnitude);g.previous=magnitude;return;
   }
   if(g.place==="index"){
@@ -614,6 +626,11 @@ window.addEventListener("wheel",e=>{
   g.previous=magnitude;
   g.peak=Math.max(g.peak,magnitude);
   g.distance+=magnitude;
+  if(g.place==="home"&&direction>0&&g.distance>=18){
+    // Enter the first physical slot on this stroke. Its tail keeps the idle
+    // deadline current without advancing the just-revealed selection.
+    g.consumed=true;g.entryTick=magnitude;selectFilm(0);return;
+  }
   if(g.place==="photoRack"&&direction<0&&g.distance>=18){
     clearTimeout(g.timer);g.consumed=true;g.returnTick=magnitude;
     selectFilm(films.length-1);
@@ -627,16 +644,55 @@ window.addEventListener("wheel",e=>{
     g.timer=setTimeout(()=>applySingle(g),wheelQuietMs);
   }
 },{passive:false});
-let touch=null;
-document.addEventListener("touchstart",e=>{touch=!viewer.open&&e.touches.length===1?{y:e.touches[0].clientY,x:e.touches[0].clientX}:null},{passive:true});
+// A finger has a definite release, so one vertical stroke selects one slot.
+// Classify it in the view where it started, as with a wheel gesture.
+function navigateSwipe(start,direction,fast){
+  resetWheel();cancelPendingFocus();
+  const g=start.origin;g.direction=direction;
+  if(g.place==="index"){selectFromRack(g,direction);return}
+  if(g.place==="photoRack"&&direction<0){selectFilm(films.length-1);return}
+  if((fast||start.pulling)&&(g.place==="film"||g.place==="fan")){applyBurst(g);return}
+  navigateSingle(g);
+}
+document.addEventListener("touchstart",e=>{
+  if(viewer.open)return;
+  if(e.touches.length!==1){touch={ignored:true};return}
+  const point=e.touches[0],control=e.target.closest?.("a,button,input,textarea,select,video,iframe,[contenteditable=true]");
+  if(control&&!control.matches("#film-hit,.sg-case")){touch=null;return}
+  const origin=wheelOrigin();
+  touch={id:point.identifier,x:point.clientX,y:point.clientY,time:e.timeStamp,origin,
+    travel:0,horizontal:false,pulling:!!journey&&(origin.place==="film"||origin.place==="fan"&&fanMotion.value<1)};
+},{passive:true});
+document.addEventListener("touchmove",e=>{
+  if(!touch||touch.ignored)return;
+  if(e.touches.length!==1){touch={ignored:true};return}
+  const point=e.touches[0],dx=Math.abs(point.clientX-touch.x),dy=Math.abs(point.clientY-touch.y);
+  touch.travel=Math.max(touch.travel,dx,dy);
+  if(dx>18&&dx>dy*1.4)touch.horizontal=true;
+},{passive:true});
+document.addEventListener("touchcancel",()=>{touch=null;pullWhenSettled()},{passive:true});
 document.addEventListener("touchend",e=>{
-  if(!touch||viewer.open)return;
-  const y=touch.y-e.changedTouches[0].clientY,x=touch.x-e.changedTouches[0].clientX;touch=null;
-  if(Math.abs(y)>36&&Math.abs(y)>Math.abs(x)*.75){e.preventDefault();resetWheel();step(Math.sign(y));return}
-  if(!journey&&Math.abs(x)<10&&Math.abs(y)<10){
-    if(view(current)==="gallery"&&e.target.closest?.(".sg-case[tabindex='0']")){e.preventDefault();openViewer("still",Math.round(scene.pos))}
-    else if(view(current)==="film"&&e.target===hit){e.preventDefault();openViewer("film",scene.index)}
+  if(e.touches.length)return;
+  const start=touch;touch=null;
+  if(!start||start.ignored||viewer.open){pullWhenSettled();return}
+  const point=Array.from(e.changedTouches).find(p=>p.identifier===start.id);
+  if(!point){pullWhenSettled();return}
+  const dy=start.y-point.clientY,dx=Math.abs(start.x-point.clientX),distance=Math.abs(dy);
+  const threshold=Math.max(30,Math.min(48,innerHeight*.06));
+  if(!start.horizontal&&distance>=threshold&&distance>=dx*1.3){
+    if(e.cancelable)e.preventDefault();
+    const elapsed=Math.max(70,e.timeStamp-start.time);
+    navigateSwipe(start,Math.sign(dy),distance>=88&&distance/elapsed>=1.0);
+    return;
   }
+  if(Math.max(dx,distance,start.travel)>10){
+    if(e.cancelable)e.preventDefault(); // A drag ending over the cover is not a tap.
+  }else if(!journey){
+    const mode=view(current);
+    if(mode==="gallery"&&e.target.closest?.(".sg-case[tabindex='0']")){e.preventDefault();openViewer("still",Math.round(scene.pos))}
+    else if(mode==="film"&&e.target===hit){e.preventDefault();openViewer("film",scene.index)}
+  }
+  pullWhenSettled();
 },{passive:false});
 window.addEventListener("keydown",e=>{
   if(viewer.open||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -664,9 +720,10 @@ document.addEventListener("focusin",e=>{
   cancelPendingFocus();
 },true);
 document.addEventListener("pointerdown",cancelPendingFocus,true);
-document.addEventListener("visibilitychange",()=>{lastFrame=0;if(document.hidden){resetWheel();selectVideo(-1)}else refresh()});
-window.addEventListener("blur",()=>resetWheel(true));
+document.addEventListener("visibilitychange",()=>{lastFrame=0;if(document.hidden){touch=null;resetWheel();selectVideo(-1)}else refresh()});
+window.addEventListener("blur",()=>{touch=null;resetWheel(true)});
 window.addEventListener("resize",refresh);reduce.addEventListener("change",refresh);
+touchDevice.addEventListener("change",()=>{chrome();refresh()});
 window.addEventListener("archive-stage-ready",bindStage);
 preload(0);
 if(window.HeroArt)hero=HeroArt.init(get("hero-art"));

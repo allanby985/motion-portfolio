@@ -181,12 +181,12 @@
   function sleevePose(slot) {
     var depth=Math.exp(slot/15.3), d=depth-1;
     var x=-13.25+17.4*d;
-    var y=(.392+.053*d+.024*d*d+.007*d*d*d)*56.25;
+    var y=.392+.053*d+.024*d*d+.007*d*d*d;
     var width=5.1*depth;
     var sx=width/21;
     var shearX=-.045-.063*Math.min(3,d);
     var shearY=-.13+.036*Math.min(3,d);
-    return 'translate3d('+x.toFixed(5)+'cqw,'+y.toFixed(5)+'cqw,0) matrix('+sx.toFixed(6)+','+
+    return 'translate3d('+x.toFixed(5)+'cqw,calc('+y.toFixed(5)+' * var(--hero-rail-height,56.25cqw)),0) matrix('+sx.toFixed(6)+','+
       (sx*shearY).toFixed(6)+','+(sx*shearX).toFixed(6)+','+(sx*(.92+.027*Math.min(3,d))).toFixed(6)+',0,0)';
   }
 
