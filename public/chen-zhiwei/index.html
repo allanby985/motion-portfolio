@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e8e1">
+<meta name="description" content="陈志威的产品动画与建筑表现作品集，收录五部影片与六幅静帧。">
+<title>陈志威 · 产品动画作品集</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23222921'/%3E%3Cpath fill='none' stroke='%23f1efe4' stroke-width='6' d='M37 17a17 17 0 1 0 3 26M31 24h18L34 40h17'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site.css"><link rel="stylesheet" href="hero-art.css"><link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="film-viewer.css">
+<script src="stills.js"></script><script src="hero-art.js" defer></script><script src="gallery.js" defer></script><script type="module" src="stage.js"></script><script src="film-viewer.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<main id="experience" aria-label="陈志威的个人作品集" data-view="hero">
+<div id="stage" aria-hidden="true"></div>
+<section id="opening" aria-label="求职简历">
+  <div class="left-axis" aria-hidden="true"><i></i></div><div id="hero-art" aria-hidden="true"></div>
+  <article class="resume-frame">
+    <canvas class="plate-optics" aria-hidden="true"></canvas><i class="screw tl" aria-hidden="true"></i><i class="screw tr" aria-hidden="true"></i><i class="screw bl" aria-hidden="true"></i><i class="screw br" aria-hidden="true"></i>
+    <div class="resume-paper">
+      <div class="sheet-id"><span>PERSONAL PROFILE</span><span>求职简历</span></div>
+      <h1>陈志威</h1>
+      <div class="role"><b>产品动画</b><span>PRODUCT ANIMATION</span></div>
+      <dl class="bio"><div><dt>求职区域</dt><dd>中国大陆</dd></div><div><dt>期望薪资</dt><dd>15K</dd></div><div><dt>性别</dt><dd>男</dd></div></dl>
+      <div class="skill"><b>精通</b><p>Photoshop · Premiere Pro · After Effects<br>3ds Max · D5 Render · V-Ray · Corona</p></div>
+      <div class="skill"><b>熟练使用</b><p>AI 工作流 · Blender · KeyShot<br>Lumion · SketchUp</p></div>
+    </div>
+  </article>
+</section>
+<header class="mast">
+  <button class="identity" data-go="0" aria-label="返回陈志威的简历"><b>CHEN ZHIWEI</b><span>PRODUCT ANIMATION</span><strong>PORTFOLIO</strong></button>
+  <nav aria-label="作品分类"><button data-go="0">简历</button><button data-go="1">影像 <small>05</small></button><button data-go="7">静帧 <small>06</small></button></nav>
+</header>
+<section id="rack-panel" class="rack-panel" aria-label="影像档案">
+  <div class="eyebrow" id="rack-section">MOTION PICTURES <span>/</span> 影像档案</div>
+  <h2 id="rack-title">影像作品</h2><div class="rack-meta"><span id="rack-name">光伏清洗机器人</span><span id="rack-count">01 / 05</span></div>
+  <div id="pull"><button type="button" id="extract-record">抽出唱片</button><span id="rack-gesture">上滚返回简历</span></div>
+</section>
+<button id="film-hit" aria-label="点击唱片，播放完整影片"></button>
+<section id="film-info" aria-label="影片资料">
+  <div class="sheet-id"><span id="file-number"></span><span>MOTION PICTURES</span></div>
+  <h2 id="film-title"></h2><p class="film-en" id="film-en"></p>
+  <dl class="film-facts"><div><dt>影片类别</dt><dd id="film-type"></dd></div><div><dt>完整时长</dt><dd id="film-length"></dd></div><div><dt>原片尺寸</dt><dd id="film-size"></dd></div></dl>
+  <div class="film-note"><h3>画面节选</h3><p id="film-note"></p></div>
+  <div class="film-actions"><button id="play"><i class="play-glyph" aria-hidden="true"></i> 播放完整影片</button><button id="replay" class="text-button">放回阵列</button></div>
+</section>
+<section id="gallery" aria-label="静帧唱片"></section>
+<div class="gallery-caption" id="gallery-caption"><div><div class="eyebrow">SELECTED STILLS</div><h2 id="still-name">纯色建筑外观</h2></div><button id="view-still" class="text-button">全屏看图 <i class="expand-glyph" aria-hidden="true"></i></button></div>
+<footer class="foot">
+  <div class="position"><span class="counter" id="counter">CV</span><span id="counter-total"></span></div>
+  <div class="steps" id="steps" aria-hidden="true"></div>
+  <span id="hint" class="hint"></span>
+  <div class="step-buttons"><button id="prev" aria-label="上一个"><span>↑</span></button><button id="next" aria-label="下一个"><span>↓</span></button></div>
+</footer>
+</main>
+<dialog id="viewer" aria-labelledby="viewer-title">
+  <div id="viewer-box"></div><div class="viewer-bar"><span id="viewer-title"></span><button id="close-viewer">关闭 <kbd>ESC</kbd></button></div>
+</dialog>
+<div class="sr" aria-live="polite" id="announcer"></div>
+</body></html>

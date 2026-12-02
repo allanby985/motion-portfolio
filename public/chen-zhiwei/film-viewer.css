@@ -1,0 +1,37 @@
+#viewer.fv-active { background:transparent; --fv-shade:0; --fv-controls:0; }
+#viewer.fv-active::backdrop { background:transparent; }
+#viewer.fv-active #viewer-box { display:block; background:rgb(29 30 26 / var(--fv-shade)); }
+#viewer.fv-active #viewer-box>.fv-case { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
+#viewer.fv-active #viewer-box>.fv-player {position:absolute;display:grid;align-items:end;overflow:hidden;border:0;margin:0;opacity:0;pointer-events:none}
+.fv-embed {position:absolute;inset:0;width:100%;height:100%;border:0;background:#191b18}
+.fv-offsite {display:grid;align-content:end;justify-items:start;gap:8px;height:100%;box-sizing:border-box;
+  padding:clamp(13px,3vw,48px);color:white;background:linear-gradient(0deg,#111610e6,transparent 80%);font-family:Arial,"Microsoft YaHei",sans-serif}
+.fv-offsite p {margin:0;font-size:clamp(13px,1.2vw,19px)}
+.fv-offsite small {font-size:clamp(12px,.9vw,15px);color:#f0f0e8;letter-spacing:.05em}
+.fv-watch,.fv-original {pointer-events:auto;display:inline-block;text-decoration:none;font-weight:600;white-space:nowrap}
+.fv-watch {padding:.58em 1.12em;color:#232820;background:#f4f1e6;font-size:clamp(14px,1.05vw,18px)}
+.fv-watch:hover {background:white}
+.fv-tools {display:flex;align-items:center;gap:10px}
+.fv-original,.fv-hint {color:#fff;background:#272a24e8;border:1px solid #f3f0e36b;padding:7px 10px}
+.fv-original:hover {background:#3c4037}
+.fv-hint {font-size:12px}
+.fv-watch:focus-visible,.fv-original:focus-visible {outline:2px solid #e2c57c;outline-offset:3px}
+#viewer.fv-active .viewer-bar { opacity:var(--fv-controls); font-family:Arial,"Microsoft YaHei",sans-serif; }
+#experience.fv-source>.mast,#experience.fv-source>.foot { opacity:var(--fv-chrome,1); }
+@media (max-height:450px) {
+  #viewer.fv-active .viewer-bar { padding-top:5px; padding-bottom:12px; font-size:12px; }
+  #viewer.fv-active .viewer-bar button { padding:4px 9px; }
+}
+
+#viewer.fv-active .viewer-bar {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;
+  justify-content:stretch;align-items:center;background:none}
+#viewer.fv-active #viewer-title {justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(12px,1.12vw,17px);
+  color:#fff;background:#272a24e8;padding:5px 10px;border:1px solid #f3f0e36b}
+@media(max-width:700px) {
+  #viewer.fv-active .viewer-bar {gap:5px;padding:8px;font-size:12px}
+  .fv-tools {display:contents}
+  .fv-hint {grid-row:2;grid-column:1 / -1;justify-self:end;padding:3px 6px}
+  .fv-original {grid-column:2;padding:6px 8px}
+  #viewer.fv-active #close-viewer {grid-column:3;grid-row:1}
+}
