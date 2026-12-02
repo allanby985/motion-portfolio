@@ -31,8 +31,8 @@ const rackFrustum=new THREE.Frustum(), rackProjection=new THREE.Matrix4();
 const rackTest=new THREE.Sphere(new THREE.Vector3(),3.45), rackTransform=new THREE.Matrix4();
 let sourceCells=[];
 let root, renderer, scene, camera, field, cassette, label, labelCanvas, cover, slotLabel, strip;
-let triangleCount=0, drawCount=0, poseStamp='';
-let modelReady = false, last = {phase:'hero'}, lastKey='', lastProgress=-1, lastIndex=-1;
+let triangleCount=0, drawCount=0;
+let modelReady=false, modelRequested=false, last={phase:'hero'}, lastKey='', lastProgress=-1;
 let compositeScene, compositeCamera, target, grade;
 let w=0,h=0, meshCount=0, videoTexture=null, selectedMedia=null, videoTime=-10;
 let contextLost=false,lossTimer=0,frameDirty=true;
@@ -46,13 +46,27 @@ function quad(w,h,color,x,y,z){
  m.position.set(x,y,z);return m;
 }
 function init(container){
- if(renderer)return stage;
+ if(renderer||stage.failed)return stage;
  root=container;
  try {
-  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+  initializeScene();
+  stage.loaded=true;
+  stage.ready=Promise.resolve(true);
  } catch(error) {
-  stage.failed=true;window.dispatchEvent(new Event('archive-stage-unavailable'));return stage;
+  renderer?.dispose();
+  renderer?.domElement.remove();
+  failStage(error);
  }
+ return stage;
+}
+function failStage(error){
+ if(stage.failed)return;
+ console.warn('Archive renderer unavailable',error);
+ stage.failed=true;stage.loaded=false;stage.ready=Promise.resolve(false);
+ window.dispatchEvent(new Event('archive-stage-unavailable'));
+}
+function initializeScene(){
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info');
  const gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
  softwareRaster=/swiftshader|llvmpipe|softpipe|software raster|microsoft basic render/i.test(gpu);
@@ -74,59 +88,29 @@ function init(container){
  cassette=new THREE.Group();scene.add(cassette);
  makeCover();
  screenGroup=new THREE.Group();screenGroup.add(cover,slotLabel);scene.add(screenGroup);
- if(!softwareRaster)primeGalleryPrograms();
+ buildFilmFiles();
  if(galleryRequested)prepareGallery();
- stage.ready=loadCassette().then(()=>{
-  buildFilmFiles();modelReady=true;
-  if(softwareRaster){
-   // Rasterizer shader compilation and first texture uploads would otherwise interrupt the physical takeout.
-   const saved=last;
-   render({phase:'gallery',index:4,selection:4,fanProgress:.72,galleryPosition:0,time:0,reducedMotion:true,warmup:true});
-   renderer.getContext().finish();
-   last=saved;lastClock=null;animTime=0;
-  }
-  stage.loaded=true;lastKey='';render(last);
-  root.dispatchEvent(new CustomEvent('archive-model-loaded',{bubbles:true}));
-  return true;
- }).catch(e=>{console.error('Archive assembly load failed',e);stage.failed=true;window.dispatchEvent(new Event('archive-stage-unavailable'));return false;});
  const observer=new ResizeObserver(()=>{
   frameDirty=true;lastKey='';render(last);
   if(last.phase==='gallery')window.StillGallery?.render();
  });
  observer.observe(root);observer.observe(document.getElementById('film-hit'));
  cv.addEventListener('webglcontextlost',event=>{
-  event.preventDefault();contextLost=true;clearTimeout(lossTimer);
-  lossTimer=setTimeout(()=>{if(contextLost)window.dispatchEvent(new Event('archive-stage-unavailable'))},2600);
+  event.preventDefault();contextLost=true;stage.loaded=false;clearTimeout(lossTimer);
+  lossTimer=setTimeout(()=>{if(contextLost)failStage('WebGL context lost')},2600);
  });
  // Three recreates its renderer state first. Existing geometry, uniforms and
  // source media are retained, so the first restored frame uses the same pose.
  cv.addEventListener('webglcontextrestored',()=>{
-  clearTimeout(lossTimer);contextLost=false;frameDirty=true;lastKey='';lastProgress=-1;
+  clearTimeout(lossTimer);contextLost=false;stage.failed=false;stage.loaded=true;stage.ready=Promise.resolve(true);
+  frameDirty=true;lastKey='';lastProgress=-1;
   renderer.shadowMap.enabled=!softwareRaster;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   if(videoTexture)videoTexture.needsUpdate=true;
   render(last);if(last.phase==='gallery')window.StillGallery?.render();
-  window.dispatchEvent(new Event('archive-stage-restored'));
+  if(!stage.failed)window.dispatchEvent(new Event('archive-stage-restored'));
  });
- render(last);return stage;
-}
-// Start one representative deck compiling while local photographs decode.
-// The same map-enabled materials are used when the real photographs arrive.
-function primeGalleryPrograms(){
- const launch=()=>{
-  if(document.hidden){document.addEventListener('visibilitychange',queue,{once:true});return;}
-  if(root.closest('#experience')?.dataset.busy==='true'){
-   if(last.phase!=='gallery'||!(last.fanProgress>0))setTimeout(queue,200);
-   return;
-  }
-  const previous=renderer.getRenderTarget();
-  try{
-   renderer.setRenderTarget(target);
-   renderer.compileAsync(photoCases[0].g,camera,scene).catch(error=>console.warn('Gallery GPU programs',error));
-  }finally{renderer.setRenderTarget(previous);}
- };
- const queue=()=>window.requestIdleCallback?window.requestIdleCallback(launch,{timeout:70}):setTimeout(launch,0);
- queue();
+ cv.style.visibility='hidden';
 }
 // Upload one resource per idle turn. Never repaint the live canvas to warm the gallery.
 async function prepareGalleryAtIdle(){
@@ -210,12 +194,14 @@ function setupComposite(){
  screen.frustumCulled=false;compositeScene.add(screen);
 }
 function studio(){
- const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
- const c=canvas.getContext('2d'), grad=c.createLinearGradient(0,0,0,128);
- grad.addColorStop(0,'#fdfbf4');grad.addColorStop(.45,'#e2e0d9');grad.addColorStop(.54,'#9c998e');grad.addColorStop(.83,'#bcb6aa');grad.addColorStop(1,'#d6d2c7');
- c.fillStyle=grad;c.fillRect(0,0,256,128);c.fillStyle='#fff';c.fillRect(12,18,38,84);c.fillRect(139,35,54,11);
- const env=new THREE.CanvasTexture(canvas);env.colorSpace=THREE.SRGBColorSpace;env.mapping=THREE.EquirectangularReflectionMapping;
- scene.environment=softwareRaster?null:env;scene.environmentIntensity=.72;
+ if(!softwareRaster){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
+  const c=canvas.getContext('2d'), grad=c.createLinearGradient(0,0,0,128);
+  grad.addColorStop(0,'#fdfbf4');grad.addColorStop(.45,'#e2e0d9');grad.addColorStop(.54,'#9c998e');grad.addColorStop(.83,'#bcb6aa');grad.addColorStop(1,'#d6d2c7');
+  c.fillStyle=grad;c.fillRect(0,0,256,128);c.fillStyle='#fff';c.fillRect(12,18,38,84);c.fillRect(139,35,54,11);
+  const env=new THREE.CanvasTexture(canvas);env.colorSpace=THREE.SRGBColorSpace;env.mapping=THREE.EquirectangularReflectionMapping;
+  scene.environment=env;scene.environmentIntensity=.72;
+ }
  scene.add(new THREE.HemisphereLight(0xfffbf5,0xb4a390,.92));
  const key=new THREE.DirectionalLight(0xfff6e7,1.67);key.position.set(-7,14,-3);scene.add(key);
  key.castShadow=true;const sc=key.shadow.camera;Object.assign(sc,{left:-13,right:13,top:12,bottom:-12,near:.5,far:48});sc.updateProjectionMatrix();
@@ -279,9 +265,6 @@ function buildArray(){
  sourceCells=cells;
  const geom=softwareRaster?new THREE.BoxGeometry(5,3.7,.36):beveled(5,3.7,.36,.025);
  const caseMat=standard('#e1d5c4',.40,.05);caseMat.vertexColors=!softwareRaster;
- const coverMat=standard('#f0e8dd',.32,.035);coverMat.vertexColors=true;
- const boltMat=standard('#9c9991',.29,.62);
- const boltGeo=new THREE.SphereGeometry(.025,8,4);
  const group=(geometry,mat,offsets,cast=false)=>{
    const inst=new THREE.InstancedMesh(geometry,mat,cells.length*offsets.length);
    const m=new THREE.Matrix4();let k=0;
@@ -293,6 +276,9 @@ function buildArray(){
  };
  group(geom,caseMat,[[0,1.85,0]],true);
  if(softwareRaster)return;
+ const coverMat=standard('#f0e8dd',.32,.035);coverMat.vertexColors=true;
+ const boltMat=standard('#9c9991',.29,.62);
+ const boltGeo=new THREE.SphereGeometry(.025,8,4);
  group(beveled(4.982,3.685,.036,.01),coverMat,[[0,1.85,.181]]);
  group(boltGeo,boltMat,[[-2.428,3.599,.198],[-2.428,.10,.198],[2.428,3.599,.198],[2.428,.10,.198]]);
  // Two metal screw heads along the exposed spine are visible before extraction.
@@ -498,9 +484,17 @@ function posePhotoCases(focus,time,aim,right,vup,direction,span,aspect,motion,li
  });
 }
 async function loadCassette(){
- const response=await fetch(new URL('./models/archive-cassette.glb',import.meta.url));
- if(!response.ok)throw new Error('Model HTTP '+response.status);
- const b=await response.arrayBuffer(), v=new DataView(b);
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),25000);
+ let b;
+ try{
+  const response=await fetch(new URL('./models/archive-cassette.glb?v=bf2a78f1ab',import.meta.url),{signal:controller.signal});
+  if(!response.ok)throw new Error('Model HTTP '+response.status);
+  b=await response.arrayBuffer();
+ }finally{
+  clearTimeout(timeout);
+ }
+ const v=new DataView(b);
  if(v.getUint32(0,true)!==0x46546c67)throw Error('Invalid GLB');
  const n=v.getUint32(12,true), desc=JSON.parse(new TextDecoder().decode(new Uint8Array(b,20,n)));
  const binOffset=28+n, size={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
@@ -511,6 +505,7 @@ async function loadCassette(){
   return new THREE.BufferAttribute(buf,elements);
  }
  const colors={Frosted_Polymer:'#faf8f2',Ivory_Edges:'#e6ddce',Optical_Diffuser:'#d6cbbb',Internal_Ceramic:'#b6aa9d',Optical_Edges:'#cabbac',Subsurface_Optics:'#baaea0',Optical_Film_Edge:'#cec1af',Amber_Optical_Inlay:'#baa57b',Optical_Film:'#cabeaa',Case_Engraving:'#cac3b8',Case_Engraving_Highlight:'#f2ece1',Titanium_Fasteners:'#938e87',Champagne_Index:'#c9b382',Index_Inlay:'#c0ab77'};
+ const surfaces=[];
  for(const node of desc.nodes){
   const name=node.name.replace(/\.\d+$/,'');
   if(!(name in colors))continue;
@@ -522,8 +517,21 @@ async function loadCassette(){
   if(name==='Frosted_Polymer'){m.transparent=true;m.opacity=.20;m.depthWrite=false;}
   const mesh=new THREE.Mesh(g,m);mesh.userData.surface=name;mesh.receiveShadow=true;mesh.castShadow=name==='Optical_Diffuser';
   if(name==='Frosted_Polymer')mesh.renderOrder=1;
-  cassette.add(mesh);meshCount++;
+  surfaces.push(mesh);
  }
+ if(!surfaces.length)throw new Error('Model contains no cassette surfaces');
+ const structural=new Set(['Frosted_Polymer','Ivory_Edges','Optical_Diffuser','Titanium_Fasteners','Index_Inlay']);
+ for(const [index,item] of filmFiles.entries()){
+  item.file.getObjectByName('folio-shell').removeFromParent();
+  for(const surface of surfaces){
+   const mesh=index===0?surface:surface.clone();
+   item.file.add(mesh);
+   if(!structural.has(mesh.userData.surface))item.optics.push(mesh);
+  }
+ }
+ meshCount=surfaces.length;modelReady=true;lastProgress=-1;lastKey='';
+ if(!document.hidden&&!contextLost&&hiddenFilm<0)render(last);
+ root.dispatchEvent(new CustomEvent('archive-model-loaded',{bubbles:true}));
 }
 function makeCover(){
  strip=new THREE.Mesh(new THREE.BoxGeometry(.105,3.62,.016),standard('#c3a360',.30,.48));
@@ -543,7 +551,12 @@ function updateLabel(index,canvas,plane){
  c.fillRect(0,92,1024,2);plane.material.map.needsUpdate=true;
 }
 function buildFilmFiles(){
- const structural=new Set(['Frosted_Polymer','Ivory_Edges','Optical_Diffuser','Titanium_Fasteners','Index_Inlay']);
+ // Start with the same reusable shell as the surrounding rack. The detailed
+ // model replaces only these surfaces, leaving each film's pose and media intact.
+ const rackShell=rackBatches[0].inst;
+ const shell=new THREE.Mesh(rackShell.geometry,rackShell.material);
+ shell.name='folio-shell';shell.position.y=1.85;shell.castShadow=true;shell.receiveShadow=true;
+ cassette.add(shell);
  for(let i=0;i<filmRows.length;i++){
    // Each film has a persistent physical slot; moving the crest never teleports the selected geometry.
    const file=i===0?cassette:cassette.clone(true);
@@ -555,8 +568,7 @@ function buildFilmFiles(){
      bar.material=bar.material.clone();scene.add(file);
    }
    updateLabel(i,canvas,tag);
-   const optics=file.children.filter(mesh=>mesh.userData.surface&&!structural.has(mesh.userData.surface));
-   filmFiles.push({file,tag,bar,optics});
+   filmFiles.push({file,tag,bar,optics:[]});
  }
 }
 function updateCover(media){
@@ -596,12 +608,20 @@ function size(){
  }return true;
 }
 function render(state={}){
+ try{return renderScene(state)}
+ catch(error){failStage(error);return false}
+}
+function renderScene(state){
  last=state;if(!renderer||contextLost||stage.failed)return false;
  const phase=state.phase||'hero', index=Math.max(0,Math.min(4,state.index|0));
  if(phase==='hero'){renderer.domElement.style.visibility='hidden';return true;}
  renderer.domElement.style.visibility='visible';if(!size())return false;
  const gallery=phase==='gallery',p=phase==='film'?calm(Number(state.progress)||0):0;
- if(gallery&&!state.warmup&&!galleryRequested)prepareGallery();
+ if(!gallery&&!modelRequested){
+  modelRequested=true;
+  loadCassette().catch(error=>console.warn('Using the built-in cassette shell',error));
+ }
+ if(gallery&&!galleryRequested)prepareGallery();
  collection=Number.isFinite(state.collectionProgress)?calm(state.collectionProgress):(gallery?1:0);
  focusLane=galleryLane*collection;
  const rawFan=gallery?calm(state.fanProgress??1):0,fan=smooth(rawFan);
@@ -702,7 +722,7 @@ function render(state={}){
 const filmPickRay = new THREE.Raycaster();
 const filmPickPoint = new THREE.Vector2();
 function hitSelectedFilm(clientX,clientY,selectedIndex=last.index){
- if(!renderer||!camera||!modelReady||stage.failed||hiddenFilm>=0||last.phase!=='rack')return false;
+ if(!stage.loaded||!camera||hiddenFilm>=0||last.phase!=='rack')return false;
  if(!Number.isFinite(clientX)||!Number.isFinite(clientY)||!Number.isInteger(selectedIndex))return false;
  const chosen=filmFiles[selectedIndex]?.file,canvas=renderer.domElement;
  if(!chosen?.visible||canvas.style.visibility==='hidden')return false;
@@ -725,7 +745,7 @@ function hitSelectedFilm(clientX,clientY,selectedIndex=last.index){
 }
 
 function captureFilmCase(){
- if(!renderer||!modelReady||last.phase!=='film'||last.progress<.999||!displayBounds||hiddenFilm>=0)return null;
+ if(!stage.loaded||last.phase!=='film'||last.progress<.999||!displayBounds||hiddenFilm>=0)return null;
  const source=renderer.domElement,index=last.index|0,file=filmFiles[index]?.file;
  if(!file||!source.width||!source.height)return null;
  const state=last;

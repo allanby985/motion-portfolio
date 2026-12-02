@@ -15,7 +15,7 @@
 
   function capture() {
     let result;
-    try { result=window.ArchiveStage?.captureFilmCase(); } catch { return null; }
+    try { result=window.ArchiveStage?.captureFilmCase?.(); } catch { return null; }
     if (!result?.canvas?.width || !result.canvas.height || !result.caseQuad || !result.screenQuad) return null;
     return {image:result.canvas,outer:bounds(result.caseQuad),inner:bounds(result.screenQuad),
       setSourceHidden:result.setSourceHidden};
@@ -137,10 +137,7 @@
   function open({viewer,box,root,info,player,title,finish}){
     if(session)return false;
     const face=capture();
-    if(!face)return false;
-    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:true});
-    if(!ctx)return false;
-    canvas.className='fv-case';canvas.setAttribute('aria-hidden','true');
+    const canvas=face?document.createElement('canvas'):null,ctx=canvas?.getContext('2d',{alpha:true});
     const {surface,frame,password}=playerSurface(player,title);
     const playerTools=document.createElement('div');playerTools.className='fv-tools';
     if(frame){
@@ -164,6 +161,14 @@
     }
     playerTools.append(originalLink(player.shareUrl,title,true));
     viewer.querySelector('.viewer-bar').insertBefore(playerTools,viewer.querySelector('#close-viewer'));
+    if(!ctx){
+      session={viewer,surface,frame,playerTools,finish};
+      viewer.classList.add('fv-direct');
+      surface.inert=false;
+      box.replaceChildren(surface);viewer.showModal();
+      return true;
+    }
+    canvas.className='fv-case';canvas.setAttribute('aria-hidden','true');
     const s={viewer,root,shell:root.closest('#experience')||root,info,surface,frame,playerTools,canvas,ctx,face,cuts:sourceCuts(face.image,face.outer,face.inner),
       reduce:matchMedia('(prefers-reduced-motion: reduce)'),progress:0,direction:1,raf:0,finish};
     session=s;s.shell.classList.add('fv-source');viewer.classList.add('fv-active');
@@ -190,6 +195,7 @@
   function close() {
     const s=session;
     if(!s||s.direction<0)return;
+    if(!s.face){s.finish();return;}
     s.direction=-1;s.surface.inert=true;s.surface.style.pointerEvents='none';
     s.frame?.remove();
     if(s.raf)cancelAnimationFrame(s.raf);
@@ -198,8 +204,11 @@
 
   function dispose() {
     const s=session;if(!s)return;
-    session=null;cancelAnimationFrame(s.raf);window.removeEventListener('resize',s.redraw);
+    session=null;
     s.frame?.remove();s.playerTools.remove();
+    s.viewer.classList.remove('fv-direct');
+    if(!s.face)return;
+    cancelAnimationFrame(s.raf);window.removeEventListener('resize',s.redraw);
     s.face.setSourceHidden(false);s.shell.classList.remove('fv-source');s.shell.style.removeProperty('--fv-chrome');
     s.viewer.classList.remove('fv-active');s.viewer.style.removeProperty('--fv-controls');s.viewer.style.removeProperty('--fv-shade');
     s.info.style.translate='';

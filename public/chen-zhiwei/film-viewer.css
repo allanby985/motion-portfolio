@@ -1,11 +1,5 @@
 #viewer.fv-active { background:transparent; --fv-shade:0; --fv-controls:0; }
-#viewer.work-index {background:#eeece4;color:#22271f}
-#viewer.work-index .viewer-bar {background:#eeece4;border-bottom:1px solid #bcbbae;padding-bottom:12px}
-#viewer.work-index #viewer-box {inset:64px 0 0;display:block;overflow:auto;padding:clamp(18px,6vw,64px)}
-#viewer.work-index #viewer-box>* {width:auto;height:auto;max-width:42rem;margin:0 auto}
-#viewer.work-index ol {padding:1.2em 0 1.2em 2em}
-#viewer.work-index li {border-bottom:1px solid #c6c5b9}
-#viewer.work-index a {display:block;padding:12px 4px;color:inherit}
+#viewer.fv-direct #viewer-box>.fv-player {position:relative;width:min(100%, 160dvh);height:auto;aspect-ratio:16/9;background:#191b18}
 #viewer.fv-active::backdrop { background:transparent; }
 #viewer.fv-active #viewer-box { display:block; background:rgb(29 30 26 / var(--fv-shade)); }
 #viewer.fv-active #viewer-box>.fv-case { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
@@ -30,15 +24,15 @@
   #viewer.fv-active .viewer-bar button { padding:4px 9px; }
 }
 
-#viewer.fv-active .viewer-bar {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;
+#viewer:is(.fv-active,.fv-direct) .viewer-bar {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;
   justify-content:stretch;align-items:center;background:none}
-#viewer.fv-active #viewer-title {justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;
+#viewer:is(.fv-active,.fv-direct) #viewer-title {justify-self:start;min-width:0;max-width:100%;box-sizing:border-box;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(12px,1.12vw,17px);
   color:#fff;background:#272a24e8;padding:5px 10px;border:1px solid #f3f0e36b}
 @media(max-width:700px) {
-  #viewer.fv-active .viewer-bar {gap:5px;padding:8px;font-size:12px}
+  #viewer:is(.fv-active,.fv-direct) .viewer-bar {gap:5px;padding:8px;font-size:12px}
   .fv-tools {display:contents}
   .fv-hint {grid-row:2;grid-column:1 / -1;justify-self:end;padding:3px 6px}
   .fv-original {grid-column:2;padding:6px 8px}
-  #viewer.fv-active #close-viewer {grid-column:3;grid-row:1}
+  #viewer:is(.fv-active,.fv-direct) #close-viewer {grid-column:3;grid-row:1}
 }

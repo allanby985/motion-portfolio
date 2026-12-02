@@ -50,13 +50,15 @@ if (navigator.maxTouchPoints > 0 && !location.hash) {
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23222921'/%3E%3Cpath fill='none' stroke='%23f1efe4' stroke-width='6' d='M37 17a17 17 0 1 0 3 26M31 24h18L34 40h17'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css?v=826170e532"><link rel="stylesheet" href="hero-art.css?v=0afcb1a503"><link rel="stylesheet" href="gallery.css?v=68514e385f"><link rel="stylesheet" href="film-viewer.css?v=3bda584c04"><link rel="stylesheet" href="viewport.css?v=489ac115fe">
-<link rel="modulepreload" id="archive-model-module" href="stage.js?v=c040ca60ab">
-<script src="stills.js?v=96e353f8a7" defer></script><script src="hero-art.js?v=55efc05bce" defer></script><script src="gallery.js?v=b229a9e6e4" defer></script><script src="film-viewer.js?v=357b1ff962" defer></script><script src="app.js?v=bca9abc7fa" defer></script>
+<link rel="stylesheet" href="site.css?v=c68d14d120"><link rel="stylesheet" href="hero-art.css?v=0afcb1a503"><link rel="stylesheet" href="gallery.css?v=68514e385f"><link rel="stylesheet" href="film-viewer.css?v=aec0bcc023"><link rel="stylesheet" href="viewport.css?v=489ac115fe">
+<link rel="stylesheet" href="preview-stage.css?v=575366c1d2">
+<script src="preview-stage.js?v=8197a129f3" defer></script>
+<script src="stills.js?v=96e353f8a7" defer></script><script src="hero-art.js?v=55efc05bce" defer></script><script src="gallery.js?v=b229a9e6e4" defer></script><script src="film-viewer.js?v=08f813dee9" defer></script><script src="app.js?v=d7073074fe" defer></script>
 </head>
 <body>
 <main id="experience" aria-label="陈志威的个人作品集" data-view="hero">
-<div id="stage" aria-hidden="true"></div>
+<div id="stage" data-module="./stage.js?v=512369cd66" aria-hidden="true" hidden></div>
+<div id="stage-preview" aria-hidden="true" hidden></div>
 <section id="opening" aria-label="求职简历">
   <div class="left-axis" aria-hidden="true"><i></i></div>
   <div id="hero-art" aria-hidden="true"><div class="czw-case-art"><div class="czw-case-rail"></div><img class="czw-title-cover" src="media/hero-cover.webp" width="760" height="548" alt="" decoding="async"></div></div>
@@ -91,7 +93,6 @@ if (navigator.maxTouchPoints > 0 && !location.hash) {
 </section>
 <section id="gallery" aria-label="静帧唱片"></section>
 <div class="gallery-caption" id="gallery-caption"><div><div class="eyebrow">SELECTED STILLS</div><h2 id="still-name">纯色建筑外观</h2></div><button id="view-still" class="text-button">全屏看图 <i class="expand-glyph" aria-hidden="true"></i></button></div>
-<span id="stage-status" role="status" hidden>正在载入三维片架…</span>
 <footer class="foot">
   <div class="position"><span class="counter" id="counter">CV</span><span id="counter-total"></span></div>
   <div class="steps" id="steps" aria-hidden="true"></div>
