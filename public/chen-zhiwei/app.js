@@ -4,10 +4,10 @@ const get=id=>document.getElementById(id);
 const main=get("experience"), shelf=get("rack-panel"), opening=get("opening"), info=get("film-info"), hit=get("film-hit"), gallery=get("gallery"), caption=get("gallery-caption"), viewer=get("viewer"), stageBox=get("stage");
 const footer=main.querySelector(".foot");
 const films=[
- ["光伏清洗机器人","PV CLEANING ROBOT","产品动画","02:09","3840 × 2160","清洗机器人沿光伏板移动，近景展示机身与板面的接触。"],
- ["英发家用储能设备","HOME ENERGY STORAGE","产品动画","02:25","2560 × 1440","从住宅外立面进入家庭用电场景，观察储能设备的安装位置与外观。"],
+ ["光伏清洗机器人","PV CLEANING ROBOT","产品动画","02:09","3840 × 2160","与中信博确认新品展示需求，独立完成分镜设计、三维动画制作和后期剪辑。"],
+ ["英发家用储能设备","HOME ENERGY STORAGE","产品动画","02:25","2560 × 1440","为英发集团海外推广梳理产品卖点与展示顺序，独立完成三维镜头制作及后期剪辑。"],
  ["VI 锥体","VI CONE","产品动画","01:42","1920 × 1080","镜头靠近锥体表面，呈现螺纹轮廓和金属细节。"],
- ["瑞明门窗","RUIMING WINDOWS","品牌宣传片","01:35","1920 × 1080","从室内望向山景，落地窗的分格、型材和采光随镜头展开。"],
+ ["瑞明门窗","RUIMING WINDOWS","品牌宣传片","01:35","1920 × 1080","为浙江瑞明编排产品镜头，整合分镜并调整剪辑点，统一全片节奏与转场。"],
  ["建筑综合体","ARCHITECTURAL COMPLEX","建筑表现","02:00","2560 × 1440","由街道望向玻璃塔楼，镜头呈现建筑体块与城市尺度。"]
 ];
 // Use only the embed URL supplied by the official sharing panel for this work.
@@ -79,12 +79,14 @@ function paintStage(){
   const needsPoster=phase==="film"||phase==="rack"&&window.ArchiveStage===window.PosterStage&&destination>0&&destination<photoRack;
   const poster=needsPoster?loadPoster(i):null;
   const media=phase==="film"&&activeVideo===i&&v.readyState>=2?v:poster;
-  window.ArchiveStage.render({phase,index:i,progress:scene.p,fanProgress:scene.fan,galleryPosition:scene.pos,selection:scene.selection,collectionProgress:scene.collectionProgress,time:clock,poster,media,reducedMotion:reduce.matches});
+  const renderer=window.ArchiveStage;
+  const painted=renderer.render({phase,index:i,progress:scene.p,fanProgress:scene.fan,galleryPosition:scene.pos,selection:scene.selection,collectionProgress:scene.collectionProgress,time:clock,poster,media,reducedMotion:reduce.matches});
+  // Never clear the preview behind an open viewer or before the first WebGL frame.
+  if(renderer===stage&&painted)window.PosterStage.hide();
 }
 function useStage(renderer){
   window.ArchiveStage=renderer;
   stageBox.hidden=renderer===window.PosterStage;
-  if(!stageBox.hidden)window.PosterStage.hide();
   refresh();
 }
 async function bindStage(){
@@ -162,6 +164,7 @@ function labels(){
     filmKey=key;const f=films[scene.index],isPhoto=scene.collection==="photo";
     shelf.setAttribute("aria-label",isPhoto?"静帧档案":"影像档案");
     ["film-title","film-en","film-type","film-length","film-size","film-note"].forEach((id,k)=>get(id).textContent=f[k]);
+    info.querySelector(".film-note h3").textContent=[0,1,3].includes(scene.index)?"项目技术负责人":"画面节选";
     get("file-number").textContent="FILM  /  "+pad(scene.index+1);
     if(get("rack-title"))get("rack-title").textContent=isPhoto?"静帧作品":"影像作品";
     if(get("rack-section"))get("rack-section").textContent=isPhoto?"STILL IMAGES   /   静帧档案":"MOTION PICTURES   /   影像档案";
@@ -237,7 +240,7 @@ let chromeKey="";
 function chrome(){
   const crossing=(destination>=photoRack)!==(scene.collection==="photo");
   const step=crossing?(scene.collection==="photo"?photoRack:filmRack(scene.index)):destination;
-  const key=step+"/"+destination+"/"+!!journey+"/"+touchDevice.matches;
+  const key=step+"/"+destination+"/"+!!journey+"/"+touchDevice.matches+"/"+!!pendingPick;
   if(key===chromeKey)return;
   chromeKey=key;
   const mode=view(step),photos=step>=photoRack,idx=photos?Math.max(0,step-firstStill):filmIndex(step);
@@ -248,7 +251,8 @@ function chrome(){
   const hints=touchDevice.matches
     ? {hero:"上滑进入影像",rack:photos?"上滑展开静帧":"上下滑动换片 · 停 0.7 秒自动抽片",film:"轻滑浏览 · 快滑放回唱片",gallery:step===lastStep?"下滑看上一张 · 快滑收起":"上下滑动换图 · 快滑收起"}
     : {hero:"向下滚动 · 进入影像阵列",rack:photos?"向下滚动 · 抽取静帧唱片":"滚轮换片 · 停 0.7 秒自动抽片",film:"快滚放回当前唱片",gallery:step===lastStep?"向上切换图片 · 快滚收起":"轻滚切换图片 · 快滚收起"};
-  get("hint").textContent=hints[mode];
+  const parked=mode==="rack"&&!photos&&!pendingPick;
+  get("hint").textContent=parked?(touchDevice.matches?"上下滑动换片 · 点按抽片":"滚轮换片 · 点击抽片"):hints[mode];
   main.querySelectorAll("nav [data-go]").forEach(b=>b.setAttribute("aria-current",String(Number(b.dataset.go)===(mode==="hero"?0:photos?7:1))));
   get("prev").disabled=step===0;get("next").disabled=step===lastStep;
 }
@@ -324,16 +328,6 @@ function atDestination(){
   if(mode==="gallery")return fanMotion.value===1 && photoSelection===destination-firstStill;
   return fanMotion.value===0 && filmMotion.value===(mode==="film"?1:0);
 }
-function visibleStep(){
-  if(homeTravel>0)return 1-homeTravel;
-  if(fanMotion.value>0)return photoRack+fanMotion.value*(1+photoSelection);
-  if(filmMotion.value>0){
-    const rack=filmRack(scene.index);
-    return destination>rack+1?rack+2-filmMotion.value:rack+filmMotion.value;
-  }
-  if(collectionTravel>0)return filmRack(films.length-1)+2*scene.collectionProgress;
-  return filmRack(rackSelection);
-}
 function announce(){
   const mode=view(current);
   get("announcer").textContent=mode==="hero"?"求职简历":mode==="gallery"?stills[current-firstStill]:
@@ -345,45 +339,25 @@ function go(to,options={}){
   if(to===destination)return;
   if(pendingPick&&to!==pendingPick.rack)clearPick();
   destination=to;
+  if(["#extraction","#films","#stills"].includes(location.hash)){
+    const hash=to>=photoRack?"#stills":to?"#films":"";
+    if(hash!==location.hash)history.replaceState(history.state,"",location.pathname+location.search+hash);
+  }
   if(view(to)==="film"){detailFocusOrigin=null;cancelPendingFocus()}
-  journey={canCancel:!!options.canCancel,slide:options.slide || (options.scan?{from:rackSelection,start:null}:null)};
+  journey={slide:options.slide || (options.scan?{from:rackSelection,start:null}:null)};
   prepareSection(to);
   chrome();refresh();
   if(to>0)requestStage();
 }
-let lastDirection=0,returnedFrom=null;
-function step(direction,options={}){
+// Buttons and keyboard follow the same collection boundaries as a single swipe.
+function step(direction,trigger){
   if(viewer.open)return;
-  if(collectionTravel>0&&collectionTravel<1){
-    go(direction>0?photoRack:filmRack(films.length-1));return;
-  }
-  const now=performance.now(),rapid=!!options.rapid;
-  const changed=lastDirection!==0&&lastDirection!==direction;
-  lastDirection=direction;
-  // A new deliberate downward stroke during a pull puts that same piece away.
-  // A continuing burst always advances its signed destination.
-  if(!changed&&!rapid&&direction>0&&journey?.canCancel){
-    const from=destination;
-    returnedFrom={step:from,at:now};
-    go(from===firstStill?photoRack:filmRack(filmIndex(from)));return;
-  }
-  let base=destination;
-  const position=visibleStep();
-  if(journey&&Math.sign(destination-position)!==direction){
-    // Drop any accumulated travel in the old direction. Reverse from the
-    // picture on screen even when the old target was several shelves ahead.
-    base=direction>0?Math.floor(position+.000001):Math.ceil(position-.000001);
-  }
-  if(!changed&&direction>0&&returnedFrom){
-    const sinceReturn=now-returnedFrom.at;
-    if(rapid&&sinceReturn<130)return;
-    if((journey||rapid)&&sinceReturn<520)base=returnedFrom.step;
-  }
-  returnedFrom=null;
-  const next=base+direction;
-  const canCancel=!journey&&!rapid&&direction>0&&view(current)==="rack"&&
-    (view(next)==="film"||next===firstStill);
-  go(next,{canCancel});
+  resetWheel();cancelPendingFocus();
+  const g=wheelOrigin();
+  g.direction=direction;
+  if(g.place==="index")selectFromRack(g,direction);
+  else navigateSingle(g);
+  if(trigger&&pendingPick)pendingPick.trigger=trigger;
 }
 function finishViewer(){
   if(nativeViewer&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -412,10 +386,26 @@ function openViewer(kind,index){
     selectVideo(-1);requestNativeViewer();get("close-viewer").focus({preventScroll:true});return;
   }
   const origin=gallery.querySelector('button[aria-hidden="false"]')?.getBoundingClientRect();
-  const box=get("viewer-box"),el=new Image();el.alt=title;el.decoding="async";
-  box.replaceChildren(el);
+  const box=get("viewer-box"),el=new Image(),status=document.createElement("div");
+  el.alt=title;el.decoding="async";el.dataset.still=index;
+  status.className="still-status";status.setAttribute("role","status");
+  function load(){
+    el.hidden=true;status.textContent="正在加载原图…";
+    el.src=window.PortfolioStills[index].src;
+  }
+  el.onload=()=>{
+    if(!el.isConnected)return;
+    el.hidden=false;status.remove();
+  };
+  el.onerror=()=>{
+    if(!el.isConnected)return;
+    const retry=document.createElement("button");
+    retry.type="button";retry.textContent="重新加载";retry.onclick=load;
+    status.replaceChildren("原图加载失败",retry);
+  };
+  box.replaceChildren(el,status);
   selectVideo(-1);viewer.showModal();requestNativeViewer();
-  el.src=window.PortfolioStills[index].src;
+  load();
   if(origin&&!reduce.matches){
     const x=origin.left+origin.width/2-innerWidth/2,y=origin.top+origin.height/2-innerHeight/2;
     get("viewer-box").animate([{transform:"translate("+x+"px,"+y+"px) scale("+Math.max(.2,origin.width/innerWidth)+")",opacity:.78},{transform:"none",opacity:1}],{duration:400,easing:"cubic-bezier(.2,.73,.23,1)"});
@@ -425,7 +415,9 @@ function openViewer(kind,index){
 viewer.addEventListener("cancel",e=>{e.preventDefault();closeViewer()});
 viewer.addEventListener("close",()=>{
   window.FilmViewer?.dispose();
-  get("viewer-box").replaceChildren();nativeViewer=false;resetWheel(true);refresh();previousFocus?.focus({preventScroll:true});
+  const box=get("viewer-box"),photo=box.querySelector("img[data-still]");
+  box.replaceChildren();nativeViewer=false;resetWheel(true);refresh();previousFocus?.focus({preventScroll:true});
+  if(photo?.naturalWidth)window.StillGallery?.photoLoaded?.(Number(photo.dataset.still),photo);
 });
 document.addEventListener("fullscreenchange",()=>{if(nativeViewer&&!document.fullscreenElement)closeViewer()});
 get("close-viewer").onclick=closeViewer;hit.onclick=()=>openViewer("film",scene.index);
@@ -435,23 +427,32 @@ get("replay").onclick=()=>{
   resetWheel();armReturnFocus(slot);go(filmRack(slot));
 };
 function footerStep(direction,event){
-  const keyboard=event?.detail===0;
-  const fromRack=view(current)==="rack";
-  resetWheel();step(direction);
-  if(keyboard&&fromRack&&view(destination)==="film")
-    armDetailFocus(event.currentTarget,filmIndex(destination));
+  step(direction,event.detail===0?event.currentTarget:null);
 }
 get("prev").onclick=e=>footerStep(-1,e);get("next").onclick=e=>footerStep(1,e);
-main.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{resetWheel();const section=Number(b.dataset.go);go(section===7?photoRack:section===1?filmRack(scene.index):0)}));
+main.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",e=>{
+  const section=Number(b.dataset.go),from=view(destination);
+  resetWheel();cancelPendingFocus();
+  if(section===1&&from!=="film"){
+    selectFilm(destination>=photoRack?films.length-1:filmIndex(destination));
+    if(e.detail===0)pendingPick.trigger=b;
+  }else go(section===7?photoRack:section===1?filmRack(filmIndex(destination)):0);
+}));
+opening.querySelectorAll("[data-project]").forEach(button=>button.addEventListener("click",e=>{
+  if(viewer.open||destination!==0)return;
+  const slot=Number(button.dataset.project);
+  resetWheel();cancelPendingFocus();go(filmRack(slot)+1);
+  if(e.detail===0)armDetailFocus(get("extract-record"),slot);
+}));
 // Classify one physical gesture in the view where it began. Once a gesture
 // puts a sleeve away, later packets cannot acquire the newly revealed rack.
 function pullRecord(){
   if(canPickFilm()){
     const slide=journey?.slide;
     resetWheel();
-    go(destination+1,{canCancel:true,slide});
+    go(destination+1,{slide});
   }else if(!journey&&current===photoRack&&!viewer.open){
-    resetWheel();go(firstStill,{canCancel:true});
+    resetWheel();go(firstStill);
   }
 }
 get("extract-record").addEventListener("click",e=>{
@@ -469,7 +470,7 @@ const wheelQuietMs=190,autoPullMs=700;
 let wheelGesture=null,pendingPick=null,touch=null;
 function clearPick(){
   clearTimeout(pendingPick?.timer);
-  pendingPick=null;
+  if(pendingPick){pendingPick=null;chrome()}
 }
 function pullWhenSettled(){
   const pick=pendingPick;
@@ -483,14 +484,16 @@ function pullWhenSettled(){
   }
   clearPick();
   wheelGesture=null;
-  go(pick.rack+1,{canCancel:true});
+  go(pick.rack+1);
+  if(pick.trigger)armDetailFocus(pick.trigger,filmIndex(pick.rack));
 }
 function selectFilm(slot,receivedAt=performance.now()){
   const rack=filmRack(slot);
   go(rack,{scan:true});
-  clearPick();
+  clearTimeout(pendingPick?.timer);
   const deadline=receivedAt+autoPullMs;
   pendingPick={rack,deadline,timer:setTimeout(pullWhenSettled,Math.max(0,Math.ceil(deadline-performance.now())))};
+  chrome();
 }
 function acceptSoftReturnTick(g){
   const receivedAt=g.softTickAt;
@@ -504,10 +507,13 @@ function resetWheel(keepViewerTail=false){
   clearPick();
   if(keepViewerTail&&wheelGesture?.place==="viewer"&&wheelGesture.fast)return;
   clearTimeout(wheelGesture?.timer);
-  wheelGesture=null;returnedFrom=null;lastDirection=0;
+  wheelGesture=null;
 }
 function wheelOrigin(){
   if(viewer.open)return {place:"viewer"};
+  // The visible sleeve still owns the gesture until it is fully back in the rack.
+  if(filmMotion.value>0)return {place:"film",slot:scene.index};
+  if(fanMotion.value>0)return {place:"fan"};
   // A fresh gesture belongs to the selected shelf even while the camera
   // is still travelling. Older packets keep the origin of their gesture.
   if(destination===0)return {place:"home"};
@@ -525,10 +531,16 @@ function applySingle(g){
 function navigateSingle(g){
   if(g.place==="viewer"||viewer.open)return;
   if(g.place==="home"){if(g.direction>0)selectFilm(0);else go(0);return}
-  if(g.place==="photoRack"){go(firstStill,{canCancel:true});return}
-  if(journey&&g.place==="film")go(filmRack(g.slot));
-  else if(journey&&g.place==="fan"&&fanMotion.value<1)go(photoRack);
-  else step(g.direction);
+  if(g.place==="photoRack"){
+    if(g.direction<0)selectFilm(films.length-1);else go(firstStill);
+    return;
+  }
+  if(g.place==="film"){
+    if(journey){clearPick();go(filmRack(g.slot))}
+    else selectFromRack(g,g.direction);
+    return;
+  }
+  if(g.place==="fan")go(journey&&fanMotion.value<1?photoRack:destination+g.direction);
 }
 function selectFromRack(g,offset){
   const selected=g.slot+offset;
@@ -546,9 +558,9 @@ function applyBurst(g){
   g.fast=true;g.consumed=true;
   if(g.place==="viewer")closeViewer();
   else if(g.place==="home"){if(g.direction>0)selectFilm(0);else go(0)}
-  else if(g.place==="film")go(filmRack(g.slot));
+  else if(g.place==="film"){clearPick();go(filmRack(g.slot))}
   else if(g.place==="fan")go(photoRack);
-  else if(g.place==="photoRack")go(firstStill,{canCancel:true});
+  else if(g.place==="photoRack")go(firstStill);
 }
 // A wheel detent selects immediately. A touchpad sends many small packets for
 // one stroke, so use its first threshold once and count only sustained travel.
@@ -682,7 +694,6 @@ function navigateSwipe(start,direction,fast){
   resetWheel();cancelPendingFocus();
   const g=start.origin;g.direction=direction;
   if(g.place==="index"){selectFromRack(g,direction);return}
-  if(g.place==="photoRack"&&direction<0){selectFilm(films.length-1);return}
   if((fast||start.pulling)&&(g.place==="film"||g.place==="fan")){applyBurst(g);return}
   navigateSingle(g);
 }
@@ -690,7 +701,7 @@ document.addEventListener("touchstart",e=>{
   if(viewer.open)return;
   if(e.touches.length!==1){touch={ignored:true};return}
   const point=e.touches[0],control=e.target.closest?.("a,button,input,textarea,select,video,iframe,[contenteditable=true]");
-  if(control&&!control.matches("#film-hit,.sg-case")){touch=null;return}
+  if(control&&!control.matches("#film-hit,.sg-case,[data-project]")){touch=null;return}
   const origin=wheelOrigin();
   touch={id:point.identifier,x:point.clientX,y:point.clientY,time:e.timeStamp,origin,
     travel:0,horizontal:false,pulling:!!journey&&(origin.place==="film"||origin.place==="fan"&&fanMotion.value<1)};
@@ -721,7 +732,8 @@ document.addEventListener("touchend",e=>{
     if(e.cancelable)e.preventDefault(); // A drag ending over the cover is not a tap.
   }else if(!journey){
     const mode=view(current);
-    if(mode==="gallery"&&e.target.closest?.(".sg-case[tabindex='0']")){e.preventDefault();openViewer("still",Math.round(scene.pos))}
+    const card=e.target.closest?.(".sg-case[tabindex='0']");
+    if(mode==="gallery"&&card){e.preventDefault();card.click()}
     else if(mode==="film"&&e.target===hit){e.preventDefault();openViewer("film",scene.index)}
   }
   pullWhenSettled();
@@ -742,7 +754,7 @@ window.addEventListener("keydown",e=>{
     }else{
       cancelPendingFocus();
       if(k==="Home")go(0);else if(k==="End")go(photoRack);
-      else step(["ArrowDown","ArrowRight","PageDown"].includes(k)?1:-1);
+      else step(["ArrowDown","ArrowRight","PageDown"].includes(k)?1:-1,get("extract-record"));
     }
   }
 });

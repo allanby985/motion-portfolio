@@ -6,3 +6,5 @@
 }
 .sg-case[hidden] {display:none}
 .sg-case:focus-visible {outline:3px solid #293325;outline-offset:-4px}
+.sg-case:not(:empty) {color:#3d4036;font-size:clamp(12px,1.05cqw,16px);font-weight:500}
+.sg-case[data-status="error"] {cursor:pointer;text-decoration:underline;text-underline-offset:5px}

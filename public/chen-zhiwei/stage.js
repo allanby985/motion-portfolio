@@ -34,7 +34,7 @@ let root, renderer, scene, camera, field, cassette, label, labelCanvas, cover, s
 let triangleCount=0, drawCount=0;
 let modelReady=false, modelRequested=false, last={phase:'hero'}, lastKey='', lastProgress=-1;
 let compositeScene, compositeCamera, target, grade;
-let w=0,h=0, meshCount=0, videoTexture=null, selectedMedia=null, videoTime=-10;
+let w=0,h=0, meshCount=0, videoTexture=null, selectedMedia=null, mediaIndex=-1, videoTime=-10;
 let contextLost=false,lossTimer=0,frameDirty=true;
 const rackYaw=THREE.MathUtils.degToRad(59), rackElev=THREE.MathUtils.degToRad(19);
 const cellWidth=5.24, cellPitch=.62;
@@ -334,7 +334,6 @@ function buildPhotoCases(){
  const frameG=new THREE.BoxGeometry(.114,3.60,.042), fastG=new THREE.SphereGeometry(.032,10,6),boltM=standard('#7f827b',.24,.78);
  const photoMatte=standard('#eee7dc',.51,.15),aluminium=standard('#baa57c',.29,.58);
  const laminate=printTexture(960,710,laminateArt);
- const imageLoader=new THREE.TextureLoader();
  // A recessed window leaves the original RGB photograph uncovered by glazing.
  const outline=new THREE.Shape();
  outline.moveTo(-2.41,-1.765);outline.lineTo(2.41,-1.765);outline.lineTo(2.41,1.765);outline.lineTo(-2.41,1.765);outline.closePath();
@@ -391,7 +390,8 @@ function buildPhotoCases(){
   const marker=new THREE.Mesh(new THREE.PlaneGeometry(4.10,.51),new THREE.MeshBasicMaterial({map:indexMap,transparent:true,depthWrite:false,toneMapped:false}));
   marker.name='still-slot-'+(i+1);marker.position.set(0,1.42,.217);g.add(marker);
   const item={g,detail,pic,revealUniform,marker,indexMap,ready:false};
-  item.loadPhoto=()=>new Promise(resolve=>imageLoader.load(new URL(stills[i].src,import.meta.url).href,map=>{
+  item.loadPhoto=()=>window.StillGallery.bindTexture(i,image=>{
+   let map=new THREE.Texture(image);map.needsUpdate=true;
    map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
    const ratio=map.image.naturalWidth/map.image.naturalHeight;const pw=Math.min(4.15,2.713*ratio);
    if(softwareRaster){
@@ -400,8 +400,10 @@ function buildPhotoCases(){
     thumb.getContext('2d').drawImage(map.image,0,0,thumb.width,thumb.height);map.dispose();map=new THREE.CanvasTexture(thumb);
     map.colorSpace=THREE.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
    }
-   pic.scale.set(pw,pw/ratio,1);pic.material.map=map;pic.material.needsUpdate=true;item.ready=true;lastKey='';resolve();
-  },undefined,()=>resolve()));
+   pic.scale.set(pw,pw/ratio,1);pic.material.map=map;pic.material.needsUpdate=true;item.ready=true;lastKey='';
+   // Reduced motion has no idle frame loop to pick up a late image or retry.
+   if(last.phase==='gallery'&&last.reducedMotion&&!document.hidden)requestAnimationFrame(()=>render(last));
+  });
   
   photoCases.push(item);
  }
@@ -411,9 +413,6 @@ function prepareGallery(){
  if(!photoCases.length||stage.failed)return;
  if(!galleryLoading){
   galleryLoading=Promise.all(photoCases.map(item=>item.loadPhoto())).then(()=>{
-   // A reduced-motion gallery at rest has no animation loop to repaint a
-   // photograph that arrived after the selected sleeve finished opening.
-   if(last.phase==='gallery'&&last.reducedMotion&&!document.hidden)render(last);
    if(!softwareRaster)prepareGalleryAtIdle();
   });
  }
@@ -571,13 +570,24 @@ function buildFilmFiles(){
    filmFiles.push({file,tag,bar,optics:[]});
  }
 }
-function updateCover(media){
+function updateCover(media,index,progress){
  const isVideo=media?.tagName==='VIDEO';
  const valid=media&&(isVideo?media.readyState>=2:media.complete&&media.naturalWidth>0);
- if(!valid)return false;
+ // Reuse a paused frame only for the same film. On a slow connection a
+ // different film's poster and preview may both still be unavailable.
+ if(!valid){
+  if(index===mediaIndex||progress<.42)return false;
+  videoTexture?.dispose();selectedMedia=null;mediaIndex=index;
+  videoTexture=printTexture(768,432,(c,w,h)=>{
+   c.fillStyle='#ebe8de';c.fillRect(0,0,w,h);c.fillStyle='#171b16';c.textAlign='center';
+   c.font='700 42px "Microsoft YaHei",sans-serif';c.fillText('点击唱片观看完整影片',w/2,h/2+14);
+  });
+  cover.material.map=videoTexture;cover.material.color.set(0xffffff);cover.material.needsUpdate=true;
+  return true;
+ }
  if(media!==selectedMedia){
   if(videoTexture)videoTexture.dispose();
-  selectedMedia=media;
+  selectedMedia=media;mediaIndex=index;
   videoTexture=isVideo?new THREE.VideoTexture(media):new THREE.Texture(media);
   videoTexture.colorSpace=THREE.SRGBColorSpace;
   videoTexture.minFilter=THREE.LinearFilter;videoTexture.magFilter=THREE.LinearFilter;
@@ -635,7 +645,7 @@ function renderScene(state){
  const reduced=Boolean(state.reducedMotion);
  if(!reduced)animTime+=dt;
  const t=animTime;
- const mediaChange=phase==='film'&&updateCover(state.media);
+ const mediaChange=phase==='film'&&updateCover(state.media,index,p);
  const ftime=selectedMedia?.currentTime??0;
  const key=[phase,index,galleryPosition,collection,p.toFixed(5),rawFan,selection.toFixed(4),t.toFixed(4),modelReady,w,h].join('/');
  if(key===lastKey&&!mediaChange&&(phase!=='film'||Math.abs(ftime-videoTime)<.00001))return true;
@@ -704,7 +714,7 @@ function renderScene(state){
    }
  }
  scene.fog.near=mix(61.0,62.5,orbit);scene.fog.far=mix(73,78.5,orbit);
- cover.visible=Boolean(selectedMedia)&&!gallery;cover.material.opacity=interval(p,.42,.8);cover.material.depthWrite=cover.material.opacity>.99;
+ cover.visible=mediaIndex===index&&!gallery;cover.material.opacity=interval(p,.42,.8);cover.material.depthWrite=cover.material.opacity>.99;
  slotLabel.visible=cover.visible;slotLabel.material.opacity=cover.material.opacity*.72;
  cullRack(focus,t);
  const shadowState=t+3*p+rawFan+2*collection;

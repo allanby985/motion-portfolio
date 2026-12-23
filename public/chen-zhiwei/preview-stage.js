@@ -4,11 +4,8 @@
   const root = document.getElementById('stage-preview');
   const frame = document.createElement('div');
   const aperture = document.createElement('div');
-  const photo = new Image();
   frame.className = 'preview-sleeve';
   aperture.className = 'preview-aperture';
-  photo.alt = '';
-  photo.decoding = 'async';
   frame.append(aperture);
   root.append(frame);
 
@@ -34,12 +31,8 @@
     const index = Math.round(position);
     let media = state.poster;
     if (photos) {
-      const still = window.PortfolioStills[index];
-      if (still && selectedPhoto !== index) {
-        photo.src = still.src;
-        selectedPhoto = index;
-      }
-      media = photo;
+      selectedPhoto = index;
+      media = window.StillGallery.image(index);
     } else if (mode === 'film' && state.media?.tagName === 'VIDEO' && state.media.readyState >= 2) {
       media = state.media;
     }

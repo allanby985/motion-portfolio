@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9e8e1">
-<meta name="description" content="陈志威的产品动画与建筑表现作品集，收录五部影片与六幅静帧。">
-<title>陈志威 · 产品动画作品集</title>
+<meta name="description" content="陈志威，三维产品动画师，8 年制作经验，求职城市上海。查看中信博光伏清洗机器人、英发家用储能设备等五部影片与六幅静帧。">
+<title>陈志威 · 三维产品动画师｜个人作品集</title>
 <script>
 // Remember a swipe begun on the résumé while the main controls are downloading.
 if (navigator.maxTouchPoints > 0 && !location.hash) {
@@ -12,7 +12,7 @@ if (navigator.maxTouchPoints > 0 && !location.hash) {
     function begin(event) {
       const target = event.target;
       const eligible = event.touches.length === 1 && target.closest?.('#experience') &&
-        !target.closest('a,button,input,select,textarea');
+        !target.closest('a,button:not([data-project]),input,select,textarea');
       const point = event.touches[0];
       start = eligible ? {identifier:point.identifier,clientX:point.clientX,clientY:point.clientY} : null;
       if (!eligible) direction = 0;
@@ -50,14 +50,14 @@ if (navigator.maxTouchPoints > 0 && !location.hash) {
 }
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23222921'/%3E%3Cpath fill='none' stroke='%23f1efe4' stroke-width='6' d='M37 17a17 17 0 1 0 3 26M31 24h18L34 40h17'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css?v=c68d14d120"><link rel="stylesheet" href="hero-art.css?v=0afcb1a503"><link rel="stylesheet" href="gallery.css?v=68514e385f"><link rel="stylesheet" href="film-viewer.css?v=aec0bcc023"><link rel="stylesheet" href="viewport.css?v=489ac115fe">
+<link rel="stylesheet" href="site.css?v=a1fb4cc247"><link rel="stylesheet" href="hero-art.css?v=0afcb1a503"><link rel="stylesheet" href="gallery.css?v=3adc2bfa2d"><link rel="stylesheet" href="film-viewer.css?v=aec0bcc023"><link rel="stylesheet" href="viewport.css?v=f2e793c10b">
 <link rel="stylesheet" href="preview-stage.css?v=575366c1d2">
-<script src="preview-stage.js?v=8197a129f3" defer></script>
-<script src="stills.js?v=96e353f8a7" defer></script><script src="hero-art.js?v=55efc05bce" defer></script><script src="gallery.js?v=b229a9e6e4" defer></script><script src="film-viewer.js?v=08f813dee9" defer></script><script src="app.js?v=d7073074fe" defer></script>
+<script src="preview-stage.js?v=8a1436ae11" defer></script>
+<script src="stills.js?v=96e353f8a7" defer></script><script src="hero-art.js?v=55efc05bce" defer></script><script src="gallery.js?v=8aefe09a74" defer></script><script src="film-viewer.js?v=08f813dee9" defer></script><script src="app.js?v=66b274d76b" defer></script>
 </head>
 <body>
 <main id="experience" aria-label="陈志威的个人作品集" data-view="hero">
-<div id="stage" data-module="./stage.js?v=512369cd66" aria-hidden="true" hidden></div>
+<div id="stage" data-module="./stage.js?v=a9046530b0" aria-hidden="true" hidden></div>
 <div id="stage-preview" aria-hidden="true" hidden></div>
 <section id="opening" aria-label="求职简历">
   <div class="left-axis" aria-hidden="true"><i></i></div>
@@ -66,11 +66,32 @@ if (navigator.maxTouchPoints > 0 && !location.hash) {
     <img class="plate-optics" src="media/profile-plate.webp" width="1024" height="796" alt="" aria-hidden="true" decoding="async"><i class="screw tl" aria-hidden="true"></i><i class="screw tr" aria-hidden="true"></i><i class="screw bl" aria-hidden="true"></i><i class="screw br" aria-hidden="true"></i>
     <div class="resume-paper">
       <div class="sheet-id"><span>PERSONAL PROFILE</span><span>求职简历</span></div>
-      <h1>陈志威</h1>
-      <div class="role"><b>产品动画</b><span>PRODUCT ANIMATION</span></div>
-      <dl class="bio"><div><dt>求职区域</dt><dd>中国大陆</dd></div><div><dt>期望薪资</dt><dd>15K</dd></div><div><dt>性别</dt><dd>男</dd></div></dl>
-      <div class="skill"><b>精通</b><p>Photoshop · Premiere Pro · After Effects<br>3ds Max · D5 Render · V-Ray · Corona</p></div>
-      <div class="skill"><b>熟练使用</b><p>AI 工作流 · Blender · KeyShot<br>Lumion · SketchUp</p></div>
+      <div class="profile-heading">
+        <h1>陈志威</h1>
+        <div class="role"><b>三维产品动画师</b><span lang="en">3D PRODUCT ANIMATOR</span></div>
+      </div>
+      <dl class="bio">
+        <div><dt>工作经验</dt><dd>8 年</dd></div>
+        <div><dt>求职城市</dt><dd>上海</dd></div>
+        <div><dt>期望薪资</dt><dd>11–14K</dd></div>
+      </dl>
+      <div class="profile-intro">
+        <p>独立制作产品宣传片和演示动画，负责需求沟通、分镜设计、三维建模、动画渲染与后期剪辑。</p>
+        <p class="tools"><b>主力工具</b>3ds Max<span> / </span>After Effects</p>
+      </div>
+      <section class="projects" aria-labelledby="project-heading">
+        <h2 id="project-heading">代表项目</h2>
+        <div class="project-list">
+          <button type="button" data-project="0" aria-label="查看中信博光伏清洗机器人，新品展示">
+            <img src="media/v1.jpg" width="96" height="54" alt="" decoding="async">
+            <span>中信博光伏清洗机器人<small>新品展示</small></span>
+          </button>
+          <button type="button" data-project="1" aria-label="查看英发家用储能设备，海外推广">
+            <img src="media/v2.jpg" width="96" height="54" alt="" decoding="async">
+            <span>英发家用储能设备<small>海外推广</small></span>
+          </button>
+        </div>
+      </section>
     </div>
   </article>
 </section>
