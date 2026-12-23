@@ -190,8 +190,11 @@ function paintUI(){
   if(Math.abs(lastHero-exit)>.0001){hero?.render({progress:exit,time:clock});lastHero=exit}
   const alpha=scene.phase==="film"?ramp(scene.p,.215,.315)*(1-scene.home):0;
   const canOpen=!busy&&scene.p>.998&&!viewer.open;
-  show(info,alpha,canOpen);info.style.translate=(10*(1-alpha))+"px 0";
-  show(hit,alpha,canOpen);show(shelf,scene.rackText*(1-scene.home),(!busy||canPickFilm())&&scene.rackText>.99);
+  // Links and return controls are usable as soon as they appear. Only the
+  // embedded player needs the physical frame to have reached its final pose.
+  const activeDetail=alpha>=.002&&!viewer.open&&view(destination)==="film"&&filmIndex(destination)===scene.index;
+  show(info,alpha,activeDetail);info.style.translate=(10*(1-alpha))+"px 0";
+  show(hit,canOpen?1:0,canOpen);show(shelf,scene.rackText*(1-scene.home),(!busy||canPickFilm())&&scene.rackText>.99);
   const paper=ramp(scene.p,.18,.68);
   const footerAlpha=(1-paper)*sectionInk(scene.collectionProgress);
   document.body.style.setProperty("--detail-paper",paper);
